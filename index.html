@@ -54,6 +54,9 @@
   .hs{display:flex;gap:10px;align-items:center;background:#f4f8f0;border-radius:14px;padding:12px;margin-bottom:10px}
   .hs .ic{font-size:40px}.hs b{display:block;font-size:16px}.hs span{font-size:12px;color:#555;display:block}
   .need{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}.need i{font-style:normal;background:#eef;border-radius:10px;padding:4px 8px;font-weight:800;font-size:13px}.need i.no{background:#ffe0dc;color:#c0392b}
+  .keys{position:absolute;left:10px;bottom:124px;max-width:calc(100% - 120px);background:#000a;color:#fff;font-size:11px;line-height:1.5;padding:6px 9px;border-radius:10px;pointer-events:none}
+  .keys b{background:#fff3;border-radius:4px;padding:0 4px}
+  .build.show~.keys{display:none}
   .modal{position:absolute;inset:0;background:#0007;display:none;align-items:flex-end;z-index:10}
   .modal.show{display:flex}
   .sheet{background:#fff;width:100%;border-radius:22px 22px 0 0;padding:16px 14px 26px;animation:up .25s}
@@ -369,8 +372,24 @@ cv.addEventListener('pointerdown',e=>{joy.on=true;joy.sx=joy.x=e.offsetX;joy.sy=
 cv.addEventListener('pointermove',e=>{if(!joy.on)return;joy.x=e.offsetX;joy.y=e.offsetY;joy.moved=Math.max(joy.moved,Math.hypot(joy.x-joy.sx,joy.y-joy.sy));
   if(build){cam.x=joy.cx-(joy.x-joy.sx);cam.y=joy.cy-(joy.y-joy.sy);clampCam()}});
 addEventListener('pointerup',e=>{if(joy.on&&build&&joy.moved<8&&e.target===cv)buildTap(joy.sx+cam.x,joy.sy+cam.y);joy.on=false});
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=1;if(k===' '||k==='e')doAction()});
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+// keyboard: by physical key (works with any layout, e.g. Russian)
+const KM={KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',ArrowUp:'w',ArrowLeft:'a',ArrowDown:'s',ArrowRight:'d',ShiftLeft:'shift',ShiftRight:'shift'};
+const openModal=()=>document.querySelector('.modal.show');
+addEventListener('keydown',e=>{
+  const k=KM[e.code];if(k){keys[k]=1;e.preventDefault();return}
+  if(e.repeat)return;
+  if(e.code==='Escape'){const m=openModal();if(m)m.classList.remove('show');else if(build)setBuild(false);return}
+  if(openModal())return;
+  if(e.code==='Space'||e.code==='KeyE'||e.code==='Enter'){e.preventDefault();doAction()}
+  else if(e.code==='KeyB'&&scene==='farm')setBuild(!build);
+  else if(/^Digit[0-9]$/.test(e.code)&&!build&&scene==='farm'){const n=+e.code.slice(5),i=n===0?9:n-1,el=$('seed'+i);if(el){el.click();const b=$('seed'+sel);b&&b.scrollIntoView({inline:'nearest',block:'nearest'})}}
+  else if(e.code==='KeyF')openTop();
+});
+addEventListener('keyup',e=>{const k=KM[e.code];if(k)keys[k]=0});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+cv.tabIndex=0;cv.style.outline='none';cv.addEventListener('pointerdown',()=>cv.focus());try{window.focus();cv.focus()}catch(e){}
+if(!DEMO&&matchMedia('(pointer:fine)').matches){const h=document.createElement('div');h.className='keys';
+  h.innerHTML='<b>WASD</b> ходить · <b>Shift</b> бег · <b>E</b>/<b>Пробел</b> действие<br><b>1–0</b> семена · <b>B</b> стройка · <b>F</b> рейтинг · <b>Esc</b> закрыть';$('app').appendChild(h)}
 function clampCam(){const MW=scene==='forest'?FW:WW,MH=scene==='forest'?FH:WH;cam.x=Math.max(0,Math.min(MW-W,cam.x));cam.y=Math.max(0,Math.min(MH-H+(build?170:0),cam.y));if(W>MW)cam.x=(MW-W)/2}
 function solid(x,y){if(scene==='forest')return forestSolid(x,y);const hw=[0,85,105,115][houseLv];
   return(Math.abs(x-HOUSE.x)<hw&&y>HOUSE.y-60&&y<HOUSE.y+(houseLv>1?62:50))||((x-POND.x)**2/100**2+(y-POND.y)**2/45**2<1)}
@@ -416,7 +435,7 @@ function frame(now){const dt=Math.max(0,Math.min(.033,(now-last)/1000));last=now
 function update(dt){
   t+=dt;wait=Math.max(0,wait-dt);P.busy=Math.max(0,P.busy-dt);
   const d=dir();P.moving=!!(d.x||d.y);
-  if(P.moving){const MW=scene==='forest'?FW:WW,MH=scene==='forest'?FH:WH;const nx=Math.max(50,Math.min(MW-50,P.x+d.x*150*dt)),ny=Math.max(scene==='forest'?70:120,Math.min(MH-60,P.y+d.y*150*dt));
+  if(P.moving){const MW=scene==='forest'?FW:WW,MH=scene==='forest'?FH:WH;const sp=keys.shift?230:150,nx=Math.max(50,Math.min(MW-50,P.x+d.x*sp*dt)),ny=Math.max(scene==='forest'?70:120,Math.min(MH-60,P.y+d.y*sp*dt));
     if(!solid(nx,ny)){P.x=nx;P.y=ny}else if(!solid(nx,P.y))P.x=nx;else if(!solid(P.x,ny))P.y=ny;
     P.walk+=dt*12;if(d.x)P.face=Math.sign(d.x)}
   // dog
@@ -442,6 +461,7 @@ function update(dt){
   if(scene==='forest')updateForest(dt);
   for(const pt of pets){if(!pt.tx||Math.hypot(pt.tx-pt.x,pt.ty-pt.y)<5){if(Math.random()<dt*.5){pt.tx=rnd(470,700);pt.ty=rnd(740,930)}}else{const dx=pt.tx-pt.x,dy=pt.ty-pt.y,l=Math.hypot(dx,dy);pt.x+=dx/l*40*dt;pt.y+=dy/l*40*dt;pt.walk+=dt*12;pt.face=Math.sign(dx)||pt.face}}
   for(const p of pops){p.y+=p.vy*dt;if(p.chip)p.vy+=300*dt;p.life-=dt}pops=pops.filter(p=>p.life>0);
+  if(build&&!DEMO){cam.x+=((keys.d|0)-(keys.a|0))*420*dt;cam.y+=((keys.s|0)-(keys.w|0))*420*dt}
   if(!build){cam.x+=(P.x-W/2-cam.x)*Math.min(1,dt*6);cam.y+=(P.y-H/2-cam.y)*Math.min(1,dt*6)}
   else if(demoFinger&&demoFinger.pan){cam.x+=(demoFinger.x-W/2-cam.x)*Math.min(1,dt*3);cam.y+=(demoFinger.y-H/2+60-cam.y)*Math.min(1,dt*3)}
   clampCam();
