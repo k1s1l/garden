@@ -291,7 +291,7 @@ async function handleUpdate(update, env, origin) {
   if (text.startsWith('/admin')) {
     const uid = String((msg.from || {}).id || msg.chat.id);
     if (adminIds(env).includes(uid)) {
-      await tg(env, 'sendMessage', { chat_id: msg.chat.id, text: '📊 Админ-панель', reply_markup: { inline_keyboard: [[{ text: '📊 Открыть админку', web_app: { url: origin + '/admin.html' } }]] } });
+      await tg(env, 'sendMessage', { chat_id: msg.chat.id, text: '📊 Админ-панель', reply_markup: { inline_keyboard: [[{ text: '📊 Открыть админку', web_app: { url: origin + '/admin' } }]] } });
     } else {
       await tg(env, 'sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', text: `Твой Telegram ID: <code>${uid}</code>\nЧтобы стать админом, владелец бота добавляет его в Cloudflare в переменную ADMIN_IDS.` });
     }
