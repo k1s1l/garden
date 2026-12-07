@@ -456,7 +456,7 @@ function grant(id){
 function growAll(){for(const p of plots)if(p.own&&p.s&&p.st<3){p.st=3;p.g=0;p.wet=false;sparkle(p.x,p.y)}
   for(const dc of decor)if(D(dc.id).fruit)dc.g=1;if(typeof BUSH!=='undefined')for(const b of BUSH){b.ripe=true;b.g=1}}
 $('rush').onclick=()=>buy('grow_all');
-if(/[?&]test/.test(location.search)){window.__house=(lv,tl)=>{houseLv=lv;if(tl)tools=tl;renderHud()};window.__tools=()=>tools;window.__st=()=>JSON.parse(JSON.stringify({houseLv,tools,coins,wood,stone,energy:Math.floor(energy),prem,pigs:pigs.length,cap:cap(),water,inv,land,rod,herd:herd.map(a=>a.k+(a.adult?'':'*')),drops:drops.length}));
+if(/[?&]test/.test(location.search)){window.__ev=c=>eval(c);window.__house=(lv,tl)=>{houseLv=lv;if(tl)tools=tl;renderHud()};window.__tools=()=>tools;window.__st=()=>JSON.parse(JSON.stringify({houseLv,tools,coins,wood,stone,energy:Math.floor(energy),prem,pigs:pigs.length,cap:cap(),water,inv,land,rod,herd:herd.map(a=>a.k+(a.adult?'':'*')),drops:drops.length}));
   window.__set=o=>{if(o.coins!=null)coins=o.coins;if(o.wood!=null)wood=o.wood;if(o.stone!=null)stone=o.stone;if(o.inv)inv=o.inv;if(o.pos){P.x=o.pos[0];P.y=o.pos[1]}if(o.basket)basket=o.basket;if(o.energy!=null)energy=o.energy;renderHud()};
   window.__act=()=>doAction();window.__near=()=>{const n=near();return n&&n.k};window.__fish=()=>fishing&&fishing.st;window.__lot=id=>openLot(lotOf(id));window.__tick=s=>{for(let i=0;i<s*30;i++)update(1/30)}}
 window.__prem=()=>prem;window.__buy=buy;
