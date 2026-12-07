@@ -1,5 +1,7 @@
 {
   "name": "garden",
+  "main": "worker.js",
   "compatibility_date": "2025-09-01",
-  "assets": { "directory": "./" }
+  "assets": { "directory": "./", "binding": "ASSETS" },
+  "vars": { "BOT_USERNAME": "GryadkaGame_bot" }
 }
