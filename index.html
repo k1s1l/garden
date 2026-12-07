@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Грядка — прототип</title>
+<meta name="claude:search" content="Прототип социальной игры-фермы для Telegram: сажаешь овощи на грядках, поливаешь, собираешь урожай за монеты, поливаешь огороды друзей или подкладываешь им жуков. Яркий мультяшный огород, питомец-охранник, магазин за Telegram Stars и сезонный пропуск.">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+  html,body{height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#8fd3ff;overflow:hidden}
+  #app{position:relative;max-width:480px;height:100%;margin:0 auto;display:flex;flex-direction:column;background:linear-gradient(180deg,#8fd3ff 0%,#bdeaff 30%,#7cc95a 30.1%,#5fb043 100%);overflow:hidden}
+  .top{display:flex;align-items:center;gap:8px;padding:12px 12px 8px}
+  .ava{width:42px;height:42px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:24px;border:3px solid #ffb84d;position:relative}
+  .ava i{position:absolute;bottom:-6px;right:-6px;font-style:normal;background:#ff7a00;color:#fff;font-size:11px;font-weight:800;border-radius:8px;padding:1px 5px}
+  .res{flex:1;display:flex;gap:6px;justify-content:flex-end}
+  .chip{background:#fffffff0;border-radius:20px;padding:6px 10px;font-weight:800;font-size:15px;display:flex;gap:4px;align-items:center;box-shadow:0 2px 0 #0002}
+  .chip.st{background:#fff3c4}
+  .sky{position:absolute;top:56px;left:0;right:0;height:120px;pointer-events:none}
+  .sun{position:absolute;right:26px;top:10px;font-size:46px;animation:spin 20s linear infinite}
+  .cloud{position:absolute;font-size:44px;opacity:.95;animation:drift 30s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes drift{from{transform:translateX(-80px)}to{transform:translateX(520px)}}
+  .view{flex:1;overflow:auto;padding:0 12px 90px;position:relative}
+  .title{text-align:center;margin:96px 0 6px;font-weight:900;font-size:22px;color:#fff;text-shadow:0 2px 0 #3b7a24,0 0 12px #0003}
+  .guard{display:flex;align-items:center;justify-content:center;gap:6px;color:#fff;font-weight:700;font-size:13px;margin-bottom:10px;text-shadow:0 1px 0 #3b7a24}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:#8a5a2b;padding:10px;border-radius:20px;box-shadow:inset 0 4px 0 #0003,0 4px 0 #5c3a17}
+  .plot{aspect-ratio:1;border-radius:14px;background:repeating-linear-gradient(0deg,#6b4220 0 8px,#74482a 8px 16px);position:relative;display:grid;place-items:center;cursor:pointer;transition:transform .1s}
+  .plot:active{transform:scale(.95)}
+  .plot.wet{background:repeating-linear-gradient(0deg,#4a2c14 0 8px,#523117 8px 16px)}
+  .plot .pl{font-size:40px;transition:transform .3s;filter:drop-shadow(0 3px 0 #0003)}
+  .plot.ready .pl{animation:bob 0.8s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(-6px) scale(1.1)}}
+  .plot .bar{position:absolute;bottom:7px;left:10px;right:10px;height:6px;background:#0005;border-radius:4px;overflow:hidden}
+  .plot .bar b{display:block;height:100%;background:#7dff6a}
+  .plot .tag{position:absolute;top:4px;right:6px;font-size:18px;animation:bob 1s infinite}
+  .plot .plus{color:#fff8;font-size:30px;font-weight:900}
+  .pet{display:flex;align-items:center;gap:10px;background:#fffffff0;border-radius:16px;padding:10px 12px;margin-top:12px;box-shadow:0 3px 0 #0002}
+  .pet .ic{font-size:36px}
+  .pet b{display:block}
+  .pet span{font-size:12px;color:#666}
+  .pet button,.btn{margin-left:auto;border:0;border-radius:12px;padding:9px 12px;font-weight:800;font-size:13px;cursor:pointer;box-shadow:0 3px 0 #0003}
+  .gold{background:linear-gradient(180deg,#ffd54a,#ffab00);color:#4a2a00}
+  .green{background:linear-gradient(180deg,#6be36b,#2fae3a);color:#fff}
+  .blue{background:linear-gradient(180deg,#5cc6ff,#2390e0);color:#fff}
+  .red{background:linear-gradient(180deg,#ff8a7a,#e0453a);color:#fff}
+  .feed{margin-top:12px;background:#ffffffd9;border-radius:16px;padding:8px 12px;font-size:13px}
+  .feed div{padding:5px 0;border-bottom:1px solid #0001;animation:pop .4s}
+  .feed div:last-child{border:0}
+  @keyframes pop{from{transform:scale(.9);opacity:0}}
+  .card{background:#fffffff2;border-radius:16px;padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;gap:10px;box-shadow:0 3px 0 #0002}
+  .card .ic{font-size:34px;width:46px;text-align:center}
+  .card .info{flex:1}
+  .card b{display:block;font-size:15px}
+  .card span{font-size:12px;color:#666}
+  .card .acts{display:flex;flex-direction:column;gap:6px}
+  .mini{display:flex;gap:2px;font-size:14px;margin-top:3px}
+  .hdr{color:#fff;font-weight:900;font-size:20px;margin:96px 0 10px;text-shadow:0 2px 0 #3b7a24}
+  .invite{background:linear-gradient(135deg,#7b5cff,#b05cff);color:#fff;border-radius:16px;padding:14px;margin-bottom:10px;display:flex;gap:10px;align-items:center;box-shadow:0 3px 0 #0003}
+  .invite b{display:block;font-size:15px}.invite span{font-size:12px;opacity:.9}
+  .invite button{margin-left:auto;background:#fff;color:#6a3ce0;border:0;border-radius:12px;padding:9px 12px;font-weight:800}
+  .pass{background:linear-gradient(135deg,#ff9a3c,#ff5e7e);color:#fff;border-radius:16px;padding:14px;margin-bottom:10px;box-shadow:0 3px 0 #0003}
+  .pass b{font-size:18px;display:block}.pass .track{display:flex;gap:6px;margin:10px 0;font-size:24px}
+  .pass .track div{background:#fff3;border-radius:10px;padding:6px;flex:1;text-align:center}
+  .tabs{position:absolute;left:0;right:0;bottom:0;display:flex;background:#fff;border-radius:22px 22px 0 0;padding:6px 6px 14px;box-shadow:0 -4px 16px #0002;z-index:5}
+  .tab{flex:1;text-align:center;padding:6px 0;font-size:12px;font-weight:700;color:#888;cursor:pointer;border-radius:14px;position:relative}
+  .tab div{font-size:24px}
+  .tab.on{color:#2fae3a;background:#e9f9e4}
+  .tab .dot{position:absolute;top:2px;right:24%;background:#ff3b30;color:#fff;font-size:10px;border-radius:8px;padding:1px 5px}
+  .modal{position:absolute;inset:0;background:#0007;display:none;align-items:flex-end;z-index:10}
+  .modal.show{display:flex}
+  .sheet{background:#fff;width:100%;border-radius:22px 22px 0 0;padding:16px 14px 24px;animation:up .25s}
+  @keyframes up{from{transform:translateY(100%)}}
+  .sheet h3{margin-bottom:10px}
+  .seeds{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .seed{background:#f2f7ee;border-radius:14px;padding:8px 4px;text-align:center;cursor:pointer;font-size:12px;font-weight:700;border:2px solid transparent}
+  .seed div{font-size:30px}
+  .seed.lock{background:#fff6d8}
+  .seed.hl{border-color:#2fae3a}
+  .fly{position:absolute;font-size:26px;pointer-events:none;z-index:20;transition:all .8s cubic-bezier(.5,-0.3,.7,1)}
+  .toast{position:absolute;left:50%;top:64px;transform:translateX(-50%) translateY(-20px);background:#222d;color:#fff;padding:9px 14px;border-radius:14px;font-size:13px;font-weight:700;opacity:0;transition:.3s;z-index:30;white-space:nowrap}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+  #cursor{position:absolute;width:34px;height:34px;border-radius:50%;background:#fff6;border:3px solid #fff;box-shadow:0 0 0 2px #0003;z-index:50;pointer-events:none;transition:left .45s ease,top .45s ease,transform .12s;display:none;transform:translate(-50%,-50%)}
+  #cursor.tap{transform:translate(-50%,-50%) scale(.7);background:#fffa}
+  .view.friend .grid{background:#7a5a8b}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <div class="ava">🧑‍🌾<i id="lv">5</i></div>
+    <div class="res"><div class="chip">🪙 <span id="coins">1240</span></div><div class="chip st">⭐ <span id="stars">35</span></div></div>
+  </div>
+  <div class="sky"><div class="sun">☀️</div><div class="cloud" style="top:20px">☁️</div><div class="cloud" style="top:60px;animation-delay:-15s;font-size:32px">☁️</div></div>
+
+  <div class="view" id="vGarden">
+    <div class="title">🏡 Мой огород</div>
+    <div class="guard">🐶 Охранник Барбос на посту · 🔥 серия полива: 6 дней</div>
+    <div class="grid" id="grid"></div>
+    <div class="pet"><div class="ic">🐶</div><div><b>Барбос · ур. 2</b><span>Ловит 40% вредителей от друзей</span></div><button class="gold" data-shop>Прокачать ⭐ 30</button></div>
+    <div class="feed" id="feed"></div>
+  </div>
+
+  <div class="view" id="vFriends" style="display:none">
+    <div class="hdr">👥 Друзья</div>
+    <div class="invite"><div style="font-size:30px">🎁</div><div><b>Позови друга</b><span>Оба получите 🌵 редкий кактус</span></div><button id="inviteBtn">Позвать</button></div>
+    <div id="friends"></div>
+  </div>
+
+  <div class="view" id="vShop" style="display:none">
+    <div class="hdr">🛒 Магазин</div>
+    <div class="pass"><b>🌻 Сезон «Подсолнух»</b><span>Платная ветка наград · 30 дней</span>
+      <div class="track"><div>🌱</div><div>🪙</div><div>🐱</div><div>🏰</div><div>🌈</div></div>
+      <button class="btn gold" style="width:100%">Открыть за ⭐ 199</button></div>
+    <div id="shop"></div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab on" data-v="vGarden"><div>🌱</div>Огород</div>
+    <div class="tab" data-v="vFriends"><div>👥</div>Друзья<span class="dot">3</span></div>
+    <div class="tab" data-v="vShop"><div>🛒</div>Магазин</div>
+  </div>
+
+  <div class="modal" id="seedModal"><div class="sheet"><h3>Что посадим?</h3><div class="seeds" id="seeds"></div></div></div>
+  <div class="toast" id="toast"></div>
+  <div id="cursor"></div>
+</div>
+<script>
+const DEMO=/demo/.test(location.search);
+const $=id=>document.getElementById(id);
+const app=$('app');
+let coins=1240,stars=35;
+const SEEDS=[
+  {e:'🥕',n:'Морковь',t:8,c:20,p:45},
+  {e:'🍓',n:'Клубника',t:12,c:40,p:95},
+  {e:'🍅',n:'Томат',t:10,c:30,p:70},
+  {e:'🎃',n:'Тыква',t:16,c:60,p:160},
+  {e:'🌽',n:'Кукуруза',t:9,c:25,p:55},
+  {e:'🍉',n:'Арбуз',t:14,c:50,p:130},
+  {e:'🌵',n:'Кактус',t:6,c:0,p:300,lock:'друг'},
+  {e:'🌈',n:'Радуга',t:6,c:0,p:500,lock:'⭐ 15'},
+];
+const SPROUT='🌱';
+const plots=[
+  {s:SEEDS[1],g:.85,wet:1},{s:SEEDS[0],g:1,wet:1},{s:null},
+  {s:SEEDS[3],g:.4,wet:0},{s:SEEDS[2],g:.6,wet:1,bug:1},{s:SEEDS[5],g:.2,wet:0},
+  {s:null},{s:SEEDS[4],g:1,wet:1},{s:SEEDS[0],g:.1,wet:1}
+];
+let pickFor=-1;
+function renderGrid(){
+  const g=$('grid');g.innerHTML='';
+  plots.forEach((p,i)=>{
+    const d=document.createElement('div');d.className='plot';d.id='plot'+i;
+    if(!p.s){d.innerHTML='<span class="plus">+</span>'}
+    else{const ready=p.g>=1;if(ready)d.classList.add('ready');if(p.wet)d.classList.add('wet');
+      const icon=ready?p.s.e:p.g<.35?SPROUT:p.g<.7?'🌿':p.s.e;const sc=ready?1:p.g<.7?.8:.7+.3*p.g;
+      d.innerHTML=`<span class="pl" style="transform:scale(${sc})">${icon}</span>`+(ready?'':`<div class="bar"><b style="width:${p.g*100}%"></b></div>`)+
+        (p.bug?'<span class="tag">🐛</span>':!p.wet&&!ready?'<span class="tag">💧</span>':'')}
+    d.onclick=()=>tapPlot(i,d);g.appendChild(d)});
+}
+function tapPlot(i,el){
+  const p=plots[i];
+  if(p.bug){p.bug=0;toast('🐛 Жук прогнан! +10 🪙');fly('🐛',el,null);coins+=10;upd();renderGrid();return}
+  if(!p.s){pickFor=i;$('seedModal').classList.add('show');return}
+  if(p.g>=1){fly(p.s.e,el,$('coins'));coins+=p.s.p;setTimeout(upd,700);toast(`+${p.s.p} 🪙 за ${p.s.n.toLowerCase()}`);plots[i]={s:null};renderGrid();return}
+  if(!p.wet){p.wet=1;fly('💧',null,el);renderGrid();return}
+  toast(`${p.s.n}: ещё ${Math.ceil((1-p.g)*p.s.t)} сек`);
+}
+function renderSeeds(){
+  const b=$('seeds');b.innerHTML='';
+  SEEDS.forEach((s,i)=>{const d=document.createElement('div');d.className='seed'+(s.lock?' lock':'');d.id='seed'+i;
+    d.innerHTML=`<div>${s.e}</div>${s.n}<br><span style="color:${s.lock?'#c77700':'#2a7d22'}">${s.lock?s.lock:'🪙 '+s.c}</span>`;
+    d.onclick=()=>{if(s.lock){toast(s.lock==='друг'?'🌵 Позови друга, чтобы получить':'⭐ Покупка за Stars');return}
+      coins-=s.c;upd();plots[pickFor]={s,g:0,wet:0};$('seedModal').classList.remove('show');renderGrid()};b.appendChild(d)});
+}
+$('seedModal').onclick=e=>{if(e.target.id==='seedModal')e.target.classList.remove('show')};
+// growth tick
+setInterval(()=>{let ch=0;plots.forEach(p=>{if(p.s&&p.g<1&&p.wet){p.g=Math.min(1,p.g+0.5/p.s.t);ch=1}});if(ch)renderGrid()},500);
+
+// feed
+const FEED=[
+  '💧 <b>Маша</b> полила твою клубнику',
+  '🐛 <b>Петя</b> подложил жука — Барбос его прогнал! 🐶',
+  '🎃 <b>Дима</b> собрал тыкву весом 12 кг — рекорд чата!',
+  '👋 <b>Аня</b> зашла по твоей ссылке: +🌵 кактус',
+  '💧 <b>Кирилл</b> полил твой томат (+5 к дружбе)',
+];
+let fi=0;function addFeed(){const f=$('feed');const d=document.createElement('div');d.innerHTML=FEED[fi++%FEED.length];f.prepend(d);while(f.children.length>3)f.lastChild.remove()}
+addFeed();addFeed();
+
+// friends
+const FR=[
+  {n:'Маша',a:'👩',lv:7,g:'🍓🍓🌱🥕🎃',st:'Огород пересох! 💧'},
+  {n:'Петя',a:'🧔',lv:4,g:'🍅🌿🌱🌽',st:'Поставил тебе жука 😈'},
+  {n:'Дима',a:'👨‍🦱',lv:12,g:'🎃🎃🍉🌈🌵',st:'Топ-1 чата 👑'},
+  {n:'Аня',a:'👱‍♀️',lv:3,g:'🥕🌱🌱',st:'Новенькая'},
+];
+function renderFriends(){const b=$('friends');b.innerHTML='';
+  FR.forEach((f,i)=>{const d=document.createElement('div');d.className='card';
+    d.innerHTML=`<div class="ic">${f.a}</div><div class="info"><b>${f.n} · ур. ${f.lv}</b><span>${f.st}</span><div class="mini">${f.g}</div></div>
+    <div class="acts"><button class="btn blue" id="w${i}">💧 Полить</button><button class="btn red" id="b${i}">🐛 Жук</button></div>`;b.appendChild(d);
+    d.querySelector('#w'+i).onclick=e=>{fly('💧',null,e.target);toast(`💧 Полил огород ${f.n==='Маша'?'Маши':f.n==='Петя'?'Пети':f.n==='Дима'?'Димы':'Ани'} · +5 🪙`);coins+=5;upd()};
+    d.querySelector('#b'+i).onclick=e=>{fly('🐛',null,e.target);toast(f.n==='Дима'?'🐕 Овчарка Димы поймала жука!':'🐛 Жук подложен! Хи-хи')}});
+}
+$('inviteBtn').onclick=()=>toast('📨 Ссылка отправлена в чат «Пацаны»');
+
+// shop
+const SH=[
+  {e:'🚿',n:'Золотая лейка',d:'Поливает все грядки разом',p:'⭐ 25'},
+  {e:'⚡',n:'Ускоритель ×2',d:'Всё растёт в 2 раза быстрее, 24 ч',p:'⭐ 15'},
+  {e:'🐕‍🦺',n:'Овчарка',d:'Ловит 90% жуков от друзей',p:'⭐ 120'},
+  {e:'🌈',n:'Радужные семена ×5',d:'Самый дорогой урожай',p:'⭐ 50'},
+  {e:'🏡',n:'Расширить огород',d:'+3 грядки',p:'🪙 5000'},
+  {e:'📺',n:'Мешок монет',d:'Посмотри рекламу',p:'+300 🪙'},
+];
+function renderShop(){const b=$('shop');b.innerHTML='';SH.forEach(s=>{const d=document.createElement('div');d.className='card';
+  d.innerHTML=`<div class="ic">${s.e}</div><div class="info"><b>${s.n}</b><span>${s.d}</span></div><button class="btn ${s.p.includes('⭐')?'gold':'green'}">${s.p}</button>`;
+  d.querySelector('button').onclick=()=>toast(s.p.includes('⭐')?'⭐ Здесь откроется оплата Telegram Stars':'📺 Тут будет реклама');b.appendChild(d)})}
+
+// tabs
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>showTab(t.dataset.v));
+document.querySelectorAll('[data-shop]').forEach(b=>b.onclick=()=>showTab('vShop'));
+function showTab(v){document.querySelectorAll('.view').forEach(x=>x.style.display=x.id===v?'block':'none');
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.v===v))}
+
+// fx
+function upd(){$('coins').textContent=coins;$('stars').textContent=stars}
+function center(el){const r=el.getBoundingClientRect(),a=app.getBoundingClientRect();return{x:r.left-a.left+r.width/2,y:r.top-a.top+r.height/2}}
+function fly(e,from,to){const f=document.createElement('div');f.className='fly';f.textContent=e;
+  const a=from?center(from):{x:to?center(to).x:200,y:(to?center(to).y:200)-90};const b=to?center(to):{x:a.x,y:a.y-120};
+  f.style.left=a.x-13+'px';f.style.top=a.y-13+'px';app.appendChild(f);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.left=b.x-13+'px';f.style.top=b.y-13+'px';f.style.opacity=to?1:0;f.style.transform='scale(1.4)'}));
+  setTimeout(()=>f.remove(),850)}
+function toast(s){const t=$('toast');t.innerHTML=s;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2000)}
+
+renderGrid();renderSeeds();renderFriends();renderShop();
+if(window.Telegram&&Telegram.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand()}
+
+// ---------- scripted demo for the video ----------
+if(DEMO){
+  const cur=$('cursor');cur.style.display='block';cur.style.left='240px';cur.style.top='600px';
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  async function tap(sel,wait=700){const el=typeof sel==='string'?document.querySelector(sel):sel;const c=center(el);
+    cur.style.left=c.x+'px';cur.style.top=c.y+'px';await sleep(550);cur.classList.add('tap');await sleep(120);el.click();cur.classList.remove('tap');await sleep(wait)}
+  (async()=>{
+    await sleep(1200);
+    await tap('#plot1',900);            // harvest carrot
+    await tap('#plot7',900);            // harvest corn
+    await tap('#plot4',900);            // remove bug
+    await tap('#plot3',700);            // water pumpkin
+    await tap('#plot5',700);            // water melon
+    await tap('#plot2',700);            // empty -> seeds
+    await tap('#seed7',900);            // locked rainbow (stars)
+    await tap('#seed1',900);            // plant strawberry
+    addFeed();await sleep(1500);
+    await tap('#plot2',600);
+    await tap('#plot0',1400);           // strawberry ready by now?
+    addFeed();await sleep(1200);
+    await tap('.tab[data-v=vFriends]',900);
+    await tap('#w0',1300);
+    await tap('#b1',1300);
+    await tap('#b2',1500);
+    await tap('#inviteBtn',1500);
+    await tap('.tab[data-v=vShop]',1500);
+    await tap('#shop .card:nth-child(3) button',1600);
+    const v=$('vShop');for(let i=0;i<6;i++){v.scrollTop+=40;await sleep(60)}
+    await sleep(800);
+    await tap('.tab[data-v=vGarden]',800);
+    addFeed();await sleep(1000);
+    await tap('#plot0',1500);
+    await sleep(1500);
+  })();
+}
+</script>
+</body>
+</html>
