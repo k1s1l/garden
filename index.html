@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Грядка — прототип</title>
 <meta name="claude:search" content="Прототип фермы для Telegram: управляешь маленьким фермером, сажаешь десяток культур от моркови до ананаса, собираешь фрукты с яблонь и вишен, кормишь свиней, которые находят трюфели, и продаёшь всё в лавке. Покупаешь и прокачиваешь грядки, украшаешь участок в режиме стройки и соревнуешься с друзьями по красоте огорода. Мультяшный вид сверху с прудом и утками.">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
   html,body{height:100%;background:#4d8f35;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -197,13 +198,27 @@ plots[4].bug=true;
 decor=[{id:'apple',x:640,y:440,g:.95},{id:'cherry',x:600,y:600,g:.5},{id:'tulip',x:160,y:440},{id:'tulip',x:160,y:480},{id:'mush',x:680,y:760}];
 pigs=[newPig(1,true),newPig(1,false)];
 function newPig(adult,hungry){return{x:PEN.x+rnd(60,PEN.w-40),y:PEN.y+rnd(90,PEN.h-50),tx:0,ty:0,adult:!!adult,feeds:adult?2:0,hungry,timer:0,heart:0,walk:0,face:1,gold:false}}
-function load(){if(DEMO)return;try{const d=JSON.parse(localStorage.getItem(SAVE));if(!d)return;
+const TG=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData?Telegram.WebApp:null;
+const TGU=TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user||null;
+const CLOUD=TG&&TG.CloudStorage&&TG.isVersionAtLeast&&TG.isVersionAtLeast('6.9')?TG.CloudStorage:null;
+const CK=['g0','g1','g2','g3','g4','g5'];
+function applySave(d){
   ({coins,water,decor,xp,level}=d);wood=d.wood||0;stone=d.stone||0;energy=d.energy??30;houseLv=d.houseLv||1;pets=(d.pets||[]).map(p=>Object.assign({x:560,y:800,tx:0,ty:0,walk:0,face:1},p));d.plots.forEach((p,i)=>Object.assign(plots[i],p,{s:p.s==null?null:SEEDS[p.s]}));
-  pigs=d.pigs.map(p=>Object.assign(newPig(p.adult,true),p));basket=d.basket||[]}catch(e){}}
-function save(){if(DEMO)return;try{localStorage.setItem(SAVE,JSON.stringify({coins,water,decor,xp,level,basket,wood,stone,energy,houseLv,pets:pets.map(p=>({e:p.e,n:p.n,b:p.b})),
-  plots:plots.map(p=>({own:p.own,lv:p.lv,s:p.s?SEEDS.indexOf(p.s):null,st:p.st,g:p.g,wet:p.wet})),
-  pigs:pigs.map(p=>({adult:p.adult,feeds:p.feeds,hungry:p.hungry,timer:p.timer}))}))}catch(e){}}
+  pigs=d.pigs.map(p=>Object.assign(newPig(p.adult,true),p));basket=d.basket||[]}
+function load(){if(DEMO)return;let loc=null;try{loc=JSON.parse(localStorage.getItem(SAVE));if(loc)applySave(loc)}catch(e){}
+  if(CLOUD)try{CLOUD.getItems(CK,(err,v)=>{if(err||!v||!v.g0)return;try{const d=JSON.parse(CK.map(k=>v[k]||'').join(''));
+    if(!loc||(d.ts||0)>(loc.ts||0)){applySave(d);try{localStorage.setItem(SAVE,JSON.stringify(d))}catch(e){}renderBar();renderHud();toast('☁️ Прогресс загружен из Telegram')}}catch(e){}})}catch(e){}}
+let lastCloud='',cloudAt=0;
+function save(force){if(DEMO)return;try{const o={coins,water,decor,xp,level,basket,wood,stone,energy:Math.floor(energy),houseLv,pets:pets.map(p=>({e:p.e,n:p.n,b:p.b})),
+  plots:plots.map(p=>({own:p.own,lv:p.lv,s:p.s?SEEDS.indexOf(p.s):null,st:p.st,g:+p.g.toFixed(2),wet:p.wet})),
+  pigs:pigs.map(p=>({adult:p.adult,feeds:p.feeds,hungry:p.hungry,timer:+p.timer.toFixed(1)}))};
+  const body=JSON.stringify(o);o.ts=Date.now();const str=JSON.stringify(o);
+  try{localStorage.setItem(SAVE,str)}catch(e){}
+  if(CLOUD&&body!==lastCloud&&(force===true||Date.now()-cloudAt>15000)&&str.length<CK.length*4000){lastCloud=body;cloudAt=Date.now();
+    CK.forEach((k,i)=>CLOUD.setItem(k,str.slice(i*4000,(i+1)*4000)||' '))}}catch(e){}}
 load();setInterval(save,3000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save(true)});
+function haptic(k){try{TG&&TG.HapticFeedback&&(k==='ok'?TG.HapticFeedback.notificationOccurred('success'):TG.HapticFeedback.impactOccurred(k||'light'))}catch(e){}}
 
 // scenery
 const R1=seeded(7),trees=[];
@@ -235,7 +250,7 @@ function beauty(){return decor.reduce((s,d)=>s+D(d.id).b,0)+plots.reduce((s,p)=>
 function toast(s){const e=$('toast');e.textContent=s;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),1900)}
 function pop(x,y,s){pops.push({x,y,s,life:1.3,vy:-40})}
 function sparkle(x,y,ch='✨'){for(let i=0;i<10;i++)pops.push({x:x+rnd(-30,30),y:y+rnd(-30,20),s:ch,small:1,life:rnd(.5,1),vy:rnd(-60,-20)})}
-function addXp(n){xp+=n;while(xp>=xpNeed()){xp-=xpNeed();level++;sparkle(P.x,P.y-20,'🎉');const u=SEEDS.filter(s=>s.lv===level).map(s=>s.e).join(' ');toast(`🎉 Уровень ${level}!`+(u?` Новые семена: ${u}`:''));renderBar()}renderHud()}
+function addXp(n){xp+=n;while(xp>=xpNeed()){xp-=xpNeed();level++;haptic('ok');sparkle(P.x,P.y-20,'🎉');const u=SEEDS.filter(s=>s.lv===level).map(s=>s.e).join(' ');toast(`🎉 Уровень ${level}!`+(u?` Новые семена: ${u}`:''));renderBar()}renderHud()}
 
 // ---------- UI ----------
 function renderBar(){const b=$('bar'),sl=b.scrollLeft;b.innerHTML='';
@@ -259,7 +274,7 @@ document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{toast(b.dataset.
 $('starBtn').onclick=()=>$('mShop').classList.add('show');
 document.querySelectorAll('#mShop .gold').forEach(b=>b.onclick=()=>toast('⭐ Здесь откроется оплата Telegram Stars'));
 function openTop(){const me=beauty();
-  const L=[{n:'Дима',a:'👨‍🦱',b:240,f:'⛲🌸🗿🍑🐖🐖'},{n:'Маша',a:'👩',b:130,f:'🌷🌷🍎🪑🐖'},{n:'Аня',a:'👱‍♀️',b:60,f:'🌷🍄'},{n:'Петя',a:'🧔',b:35,f:'🍄'},{n:'Ты',a:'🧑‍🌾',b:me,f:'',me:1}].sort((a,b)=>b.b-a.b);
+  const L=[{n:'Дима',a:'👨‍🦱',b:240,f:'⛲🌸🗿🍑🐖🐖'},{n:'Маша',a:'👩',b:130,f:'🌷🌷🍎🪑🐖'},{n:'Аня',a:'👱‍♀️',b:60,f:'🌷🍄'},{n:'Петя',a:'🧔',b:35,f:'🍄'},{n:TGU?TGU.first_name:'Ты',a:'🧑‍🌾',b:me,f:'',me:1}].sort((a,b)=>b.b-a.b);
   $('rank').innerHTML=L.map((r,i)=>`<div class="row${r.me?' me':''}"><span class="pl">${['🥇','🥈','🥉'][i]||i+1}</span><span class="ic">${r.a}</span><div><b>${r.n}</b><span>${r.me?'твой огород':r.f}</span></div><span class="sc">✨ ${r.b}</span></div>`).join('');
   $('mTop').classList.add('show')}
 $('beautyBtn').onclick=openTop;$('brag').onclick=()=>toast('📣 Скриншот огорода отправлен в чат');
@@ -326,7 +341,7 @@ function actionFor(n){
 }
 function doAction(){
   if(P.busy>0||build)return;const n=near(),a=actionFor(n);if(!a||a.off)return;
-  P.busy=0.35;const tb=$('act');tb.classList.add('tap');setTimeout(()=>tb.classList.remove('tap'),120);
+  P.busy=0.35;haptic();const tb=$('act');tb.classList.add('tap');setTimeout(()=>tb.classList.remove('tap'),120);
   if(scene==='forest'){doForest(n);renderHud();return}
   if(n.k==='house'){openHouse();return}
   if(n.k==='well'){water=5;pop(WELL.x,WELL.y-30,'💧💧💧');toast('🪣 Лейка полная')}
@@ -756,7 +771,7 @@ function drawForestLight(){ctx.save();ctx.globalAlpha=.10;ctx.fillStyle='#fff6c8
   const v=ctx.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.75);v.addColorStop(0,'#0000');v.addColorStop(1,'#0a200a55');ctx.fillStyle=v;ctx.fillRect(0,0,W,H)}
 
 renderBar();renderHud();cam.x=P.x-W/2;cam.y=P.y-H/2;clampCam();requestAnimationFrame(frame);
-if(window.Telegram&&Telegram.WebApp){Telegram.WebApp.ready();Telegram.WebApp.expand()}
+if(TG){try{TG.ready();TG.expand();TG.disableVerticalSwipes&&TG.disableVerticalSwipes();TG.setHeaderColor&&TG.setHeaderColor('#78c257');TG.setBackgroundColor&&TG.setBackgroundColor('#4d8f35');TG.onEvent&&TG.onEvent('viewportChanged',resize)}catch(e){}}
 
 // ---------- scripted demo for the video ----------
 if(DEMO){
