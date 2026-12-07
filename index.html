@@ -1181,6 +1181,7 @@ function drawForestLight(){ctx.save();ctx.globalAlpha=.10;ctx.fillStyle='#fff6c8
 
 renderBar();renderHud();cam.x=P.x-W/2;cam.y=P.y-H/2;clampCam();requestAnimationFrame(frame);
 if(TG){const sp=TG.initDataUnsafe&&TG.initDataUnsafe.start_param;if(sp&&/^lot_[\w-]+$/.test(sp)){focusLot=sp.slice(4);setTimeout(()=>openBarn('market'),1200)}}
+if(TG)try{fetch('/api/hello',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({initData:TG.initData})}).catch(()=>{})}catch(e){}
 if(TG){try{TG.ready();TG.expand();TG.disableVerticalSwipes&&TG.disableVerticalSwipes();TG.setHeaderColor&&TG.setHeaderColor('#78c257');TG.setBackgroundColor&&TG.setBackgroundColor('#4d8f35');TG.onEvent&&TG.onEvent('viewportChanged',resize)}catch(e){}}
 
 // ---------- scripted demo for the video ----------

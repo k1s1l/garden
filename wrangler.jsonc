@@ -5,6 +5,9 @@
   "assets": { "directory": "./", "binding": "ASSETS" },
   "vars": { "BOT_USERNAME": "GryadkaGame_bot" },
   "keep_vars": true,
-  "durable_objects": { "bindings": [{ "name": "MARKET", "class_name": "Market" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Market"] }]
+  "durable_objects": { "bindings": [{ "name": "MARKET", "class_name": "Market" }, { "name": "STATS", "class_name": "Stats" }] },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Market"] },
+    { "tag": "v2", "new_sqlite_classes": ["Stats"] }
+  ]
 }

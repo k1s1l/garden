@@ -132,6 +132,12 @@ export class Market {
       if (op === 'buy') await this.notify(lot);
       return { lot };
     }
+    if (op === 'stats') {
+      const all = [...(await this.s.list({ prefix: 'lot:' })).values()];
+      const by = st => all.filter(l => l.status === st);
+      return { open: by('open').length, sold: by('sold').length, cancel: by('cancel').length,
+        volume: by('sold').reduce((s, l) => s + l.price, 0), recent: all.sort((a, b) => b.t - a.t).slice(0, 30) };
+    }
     if (op === 'claim') {
       const sold = (await this.lots(await this.myKeys(uid))).filter(l => l.status === 'sold' && !l.claimed);
       let coins = 0;
@@ -148,6 +154,83 @@ export class Market {
     } catch (e) { console.error(e); }
   }
 }
+
+// ---------- Stats (players, visits, payments) for the admin panel ----------
+// SQLite-backed Durable Object: one global instance.
+const DAY = 86400000;
+const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
+export class Stats {
+  constructor(state, env) {
+    this.sql = state.storage.sql; this.env = env;
+    this.sql.exec('CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, name TEXT, username TEXT, lang TEXT, first INTEGER, last INTEGER, opens INTEGER DEFAULT 0, starts INTEGER DEFAULT 0, ref TEXT)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS visits(day TEXT, uid TEXT, PRIMARY KEY(day, uid))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS payments(charge TEXT PRIMARY KEY, uid TEXT, item TEXT, stars INTEGER, at INTEGER, refunded INTEGER DEFAULT 0)');
+  }
+  async fetch(request) {
+    let b; try { b = await request.json(); } catch { return json({ error: 'bad request' }, 400); }
+    try { return json(await this.op(b)); } catch (e) { return json({ error: e.message }, 400); }
+  }
+  rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+  one(q, ...a) { return this.rows(q, ...a)[0] || {}; }
+  touch(u, kind, ref) {
+    const now = Date.now(), id = String(u.id);
+    this.sql.exec(`INSERT INTO users(id, name, username, lang, first, last, opens, starts, ref) VALUES(?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(id) DO UPDATE SET name=COALESCE(NULLIF(excluded.name, ''), users.name), username=COALESCE(excluded.username, users.username), lang=COALESCE(excluded.lang, users.lang), last=excluded.last,
+      opens=users.opens+excluded.opens, starts=users.starts+excluded.starts`,
+      id, String(u.first_name || u.name || '').slice(0, 64), u.username ? String(u.username).slice(0, 64) : null, u.language_code || null,
+      now, now, kind === 'open' ? 1 : 0, kind === 'start' ? 1 : 0, ref || null);
+    this.sql.exec('INSERT OR IGNORE INTO visits(day, uid) VALUES(?, ?)', dayOf(now), id);
+  }
+  async op(b) {
+    if (b.op === 'open' || b.op === 'start') { this.touch(b.user, b.op, b.ref); return { ok: true }; }
+    if (b.op === 'pay') {
+      this.touch(b.user, 'pay');
+      this.sql.exec('INSERT OR IGNORE INTO payments(charge, uid, item, stars, at) VALUES(?,?,?,?,?)', String(b.charge), String(b.user.id), String(b.item), b.stars | 0, Date.now());
+      return { ok: true };
+    }
+    if (b.op === 'refunded') { this.sql.exec('UPDATE payments SET refunded=1 WHERE charge=?', String(b.charge)); return { ok: true }; }
+    if (b.op === 'payment') return { p: this.one('SELECT * FROM payments WHERE charge=?', String(b.charge)) };
+    if (b.op === 'report') {
+      const now = Date.now(), today = dayOf(now), d7 = dayOf(now - 6 * DAY), d30 = dayOf(now - 29 * DAY);
+      const cnt = (q, ...a) => this.one(q, ...a).n || 0;
+      const paid = 'refunded=0';
+      const days = [];
+      for (let i = 29; i >= 0; i--) days.push(dayOf(now - i * DAY));
+      const dau = Object.fromEntries(this.rows('SELECT day, COUNT(*) n FROM visits WHERE day>=? GROUP BY day', d30).map(r => [r.day, r.n]));
+      const neu = Object.fromEntries(this.rows(`SELECT strftime('%Y-%m-%d', first/1000, 'unixepoch') day, COUNT(*) n FROM users WHERE first>=? GROUP BY day`, now - 30 * DAY).map(r => [r.day, r.n]));
+      const stars = Object.fromEntries(this.rows(`SELECT strftime('%Y-%m-%d', at/1000, 'unixepoch') day, SUM(stars) n FROM payments WHERE at>=? AND ${paid} GROUP BY day`, now - 30 * DAY).map(r => [r.day, r.n]));
+      return {
+        users: cnt('SELECT COUNT(*) n FROM users'),
+        dau: cnt('SELECT COUNT(*) n FROM visits WHERE day=?', today),
+        wau: cnt('SELECT COUNT(DISTINCT uid) n FROM visits WHERE day>=?', d7),
+        mau: cnt('SELECT COUNT(DISTINCT uid) n FROM visits WHERE day>=?', d30),
+        newToday: cnt('SELECT COUNT(*) n FROM users WHERE first>=?', Date.parse(today)),
+        payers: cnt(`SELECT COUNT(DISTINCT uid) n FROM payments WHERE ${paid}`),
+        starsToday: cnt(`SELECT COALESCE(SUM(stars),0) n FROM payments WHERE at>=? AND ${paid}`, Date.parse(today)),
+        stars30: cnt(`SELECT COALESCE(SUM(stars),0) n FROM payments WHERE at>=? AND ${paid}`, now - 30 * DAY),
+        starsAll: cnt(`SELECT COALESCE(SUM(stars),0) n FROM payments WHERE ${paid}`),
+        purchases: cnt(`SELECT COUNT(*) n FROM payments WHERE ${paid}`),
+        daily: days.map(d => ({ day: d, dau: dau[d] || 0, new: neu[d] || 0, stars: stars[d] || 0 })),
+        items: this.rows(`SELECT item, COUNT(*) n, SUM(stars) stars FROM payments WHERE ${paid} GROUP BY item ORDER BY stars DESC`),
+        payments: this.rows('SELECT p.*, u.name, u.username FROM payments p LEFT JOIN users u ON u.id=p.uid ORDER BY at DESC LIMIT 100'),
+        players: this.rows(`SELECT u.*, (SELECT COALESCE(SUM(stars),0) FROM payments p WHERE p.uid=u.id AND p.refunded=0) spent FROM users u ORDER BY last DESC LIMIT 200`),
+      };
+    }
+    throw new Error('Неизвестная операция');
+  }
+}
+const statsStub = env => env.STATS && env.STATS.get(env.STATS.idFromName('global'));
+async function stat(env, body) {
+  const st = statsStub(env); if (!st) return null;
+  try { const r = await st.fetch('https://stats/op', { method: 'POST', body: JSON.stringify(body) }); return await r.json(); } catch (e) { console.error(e); return null; }
+}
+async function isAdmin(env, body) {
+  if (env.ADMIN_KEY && body && body.key && body.key === env.ADMIN_KEY) return true;
+  if (!env.BOT_TOKEN || !body || !body.initData) return false;
+  const u = await checkInitData(body.initData, env.BOT_TOKEN);
+  return !!u && adminIds(env).includes(String(u.id));
+}
+const adminIds = env => String(env.ADMIN_IDS || '').split(/[\s,]+/).filter(Boolean);
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
 
@@ -191,7 +274,9 @@ async function handleUpdate(update, env, origin) {
   if (!msg || !msg.chat) return;
   const botName = env.BOT_USERNAME || 'GryadkaGame_bot';
   if (msg.successful_payment) {
-    let id = null; try { id = JSON.parse(msg.successful_payment.invoice_payload).id; } catch {}
+    const sp = msg.successful_payment;
+    let id = null; try { id = JSON.parse(sp.invoice_payload).id; } catch {}
+    await stat(env, { op: 'pay', user: msg.from || { id: msg.chat.id }, item: id || '?', stars: sp.total_amount, charge: sp.telegram_payment_charge_id });
     const item = CATALOG[id];
     await tg(env, 'sendMessage', { chat_id: msg.chat.id, text: `✨ Спасибо за покупку${item ? ` «${item.title}»` : ''}! Она уже в игре.`, reply_markup: keyboard(origin + '/', botName) });
     return;
@@ -203,7 +288,17 @@ async function handleUpdate(update, env, origin) {
       : '🛟 <b>Помощь с оплатой</b>\nОпиши проблему одним сообщением: что купил, когда, и что пошло не так. ' + (env.SUPPORT_CONTACT ? 'Или напиши: ' + env.SUPPORT_CONTACT : 'Мы ответим здесь же.') });
     return;
   }
+  if (text.startsWith('/admin')) {
+    const uid = String((msg.from || {}).id || msg.chat.id);
+    if (adminIds(env).includes(uid)) {
+      await tg(env, 'sendMessage', { chat_id: msg.chat.id, text: '📊 Админ-панель', reply_markup: { inline_keyboard: [[{ text: '📊 Открыть админку', web_app: { url: origin + '/admin.html' } }]] } });
+    } else {
+      await tg(env, 'sendMessage', { chat_id: msg.chat.id, parse_mode: 'HTML', text: `Твой Telegram ID: <code>${uid}</code>\nЧтобы стать админом, владелец бота добавляет его в Cloudflare в переменную ADMIN_IDS.` });
+    }
+    return;
+  }
   const isStart = text.startsWith('/start') || text.startsWith('/help') || text.startsWith('/play');
+  if (isStart && msg.from) await stat(env, { op: 'start', user: msg.from, ref: text.split(' ')[1] || null });
   await tg(env, 'sendMessage', {
     chat_id: msg.chat.id,
     text: isStart ? WELCOME : 'Я бот игры «Грядка» 🌱 Нажми «Играть», чтобы открыть ферму 👇',
@@ -241,12 +336,42 @@ export default {
       return r.ok ? json({ link: r.result }) : json({ error: r.description || 'Telegram error' }, 502);
     }
 
+    if (url.pathname === '/api/hello' && request.method === 'POST') {
+      if (!env.BOT_TOKEN) return json({ ok: false });
+      let body; try { body = await request.json(); } catch { return json({ ok: false }, 400); }
+      const user = await checkInitData(body.initData, env.BOT_TOKEN);
+      if (!user) return json({ ok: false }, 401);
+      await stat(env, { op: 'open', user, ref: new URLSearchParams(body.initData).get('start_param') });
+      return json({ ok: true });
+    }
+
+    if (url.pathname === '/api/admin' && request.method === 'POST') {
+      let body; try { body = await request.json(); } catch { return json({ error: 'bad request' }, 400); }
+      if (!(await isAdmin(env, body))) return json({ error: 'Нет доступа' }, 403);
+      if (body.op === 'refund') {
+        const p = (await stat(env, { op: 'payment', charge: body.charge }) || {}).p;
+        if (!p || !p.charge) return json({ error: 'Платёж не найден' }, 404);
+        if (p.refunded) return json({ error: 'Уже возвращён' }, 400);
+        const r = await tg(env, 'refundStarPayment', { user_id: Number(p.uid), telegram_payment_charge_id: p.charge });
+        if (!r.ok) return json({ error: r.description || 'Telegram отказал' }, 502);
+        await stat(env, { op: 'refunded', charge: p.charge });
+        return json({ ok: true });
+      }
+      const report = await stat(env, { op: 'report' });
+      let market = null;
+      if (env.MARKET) { try { market = await (await env.MARKET.get(env.MARKET.idFromName('global')).fetch('https://market/op', { method: 'POST', body: JSON.stringify({ op: 'stats', user: { id: 'admin' } }) })).json(); } catch (e) { console.error(e); } }
+      let balance = null;
+      if (env.BOT_TOKEN) { try { const r = await tg(env, 'getMyStarBalance', {}); if (r.ok) balance = r.result.amount; } catch {} }
+      return json({ report, market, balance, catalog: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.title])) });
+    }
+
     if (url.pathname === '/api/market' && request.method === 'POST') {
       if (!env.BOT_TOKEN || !env.MARKET) return json({ error: 'Рынок ещё не подключён' }, 503);
       let body; try { body = await request.json(); } catch { return json({ error: 'bad request' }, 400); }
       const user = await checkInitData(body.initData, env.BOT_TOKEN);
       if (!user) return json({ error: 'Открой игру через Telegram' }, 401);
       const { op, id, item, qty, price } = body;
+      if (!['list', 'get', 'post', 'buy', 'cancel', 'claim'].includes(op)) return json({ error: 'Неизвестная операция' }, 400);
       const stub = env.MARKET.get(env.MARKET.idFromName('global'));
       return stub.fetch('https://market/op', { method: 'POST', body: JSON.stringify({ op, id, item, qty, price, user: { id: user.id, name: user.first_name || user.username || 'Фермер' } }) });
     }
