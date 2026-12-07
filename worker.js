@@ -32,6 +32,16 @@ export const CATALOG = {
   decor_sak:    { title: 'Сакура',                desc: 'Цветущее дерево, +15 красоты', price: 10 },
   decor_peach:  { title: 'Персиковое дерево',     desc: 'Даёт персики, +14 красоты', price: 15 },
   decor_fount:  { title: 'Фонтан',                desc: 'Фонтан для участка, +30 красоты', price: 25 },
+  land:         { title: 'Новый участок на пастбище', desc: 'Участок для животных с парой жителей, без монет и ресурсов', price: 30 },
+  ani_hen:      { title: 'Курица',                desc: 'Несёт яйца, размножается', price: 5 },
+  ani_rab:      { title: 'Кролик',                desc: 'Даёт пух, быстро размножается', price: 5 },
+  ani_sheep:    { title: 'Овца',                  desc: 'Даёт шерсть, размножается', price: 10 },
+  ani_cow:      { title: 'Корова',                desc: 'Даёт молоко, размножается', price: 15 },
+  ani_ghen:     { title: 'Золотой петух',         desc: 'Несёт золотые яйца по 220 монет', price: 20 },
+  ani_peac:     { title: 'Павлин',                desc: 'Перья по 160 монет и +25 красоты', price: 30 },
+  ani_goat:     { title: 'Коза',                  desc: 'Козий сыр по 170 монет, размножается', price: 20 },
+  rod_carbon:   { title: 'Карбоновая удочка',     desc: 'Клюёт быстрее, редкая рыба в 2.5 раза чаще', price: 25 },
+  rod_gold:     { title: 'Золотая удочка',        desc: 'Клюёт вдвое быстрее, редкая рыба в 4 раза чаще', price: 60 },
   vip:          { title: 'VIP-фермер на 30 дней', desc: 'Энергия 50 и вдвое быстрее, корзина +4, корона в рейтинге, ежедневный подарок', price: 150 },
 };
 
@@ -52,6 +62,89 @@ export async function checkInitData(initData, token) {
   const authDate = +params.get('auth_date') || 0;
   if (Date.now() / 1000 - authDate > 86400) return null;
   try { return JSON.parse(params.get('user') || 'null'); } catch { return null; }
+}
+
+// ---------- Market (player trades) ----------
+export const MARKET_ITEMS = {
+  wood: '🪵 Брёвна', stone: '🪨 Камень', truffle: '🟤 Трюфель', egg: '🥚 Яйцо', gegg: '🌟 Золотое яйцо', feather: '🪶 Перо павлина',
+  fluff: '☁️ Кроличий пух', wool: '🧶 Шерсть', cheese: '🧀 Козий сыр', milk: '🥛 Молоко', karas: '🐟 Карась', shrimp: '🦐 Креветка',
+  ersh: '🐡 Ёрш', carp: '🎏 Карп', turtle: '🐢 Черепаха', goldfish: '🐠 Золотая рыбка', boot: '🥾 Старый сапог', trout: '🐟 Форель',
+  crab: '🦀 Рак', pike: '🦈 Щука', ring: '💍 Кольцо со дна',
+};
+const MAX_OPEN = 6, FEE = 0.05;
+const payout = price => Math.floor(price * (1 - FEE));
+
+// One global Durable Object keeps every lot, so buying is atomic (no double sales).
+// Keys: lot:<id> -> lot, open:<id> -> 1 (open lots index), u:<uid>:<id> -> 1 (lots of a seller)
+export class Market {
+  constructor(state, env) { this.s = state.storage; this.env = env; }
+  async fetch(request) {
+    let b; try { b = await request.json(); } catch { return json({ error: 'bad request' }, 400); }
+    try { return json(await this.op(b)); } catch (e) { return json({ error: e.message }, 400); }
+  }
+  async lots(keys) {
+    if (!keys.length) return [];
+    const m = await this.s.get(keys);
+    return keys.map(k => m.get(k)).filter(Boolean);
+  }
+  async myKeys(uid, limit = 40) {
+    return [...(await this.s.list({ prefix: `u:${uid}:`, reverse: true, limit })).keys()].map(k => 'lot:' + k.split(':')[2]);
+  }
+  async op({ op, user, id, item, qty, price }) {
+    if (!user || !user.id) throw new Error('Нет пользователя');
+    const uid = String(user.id);
+    if (op === 'list') {
+      const open = [...(await this.s.list({ prefix: 'open:', reverse: true, limit: 100 })).keys()].map(k => 'lot:' + k.slice(5));
+      return { open: await this.lots(open), mine: await this.lots(await this.myKeys(uid)) };
+    }
+    if (op === 'get') {
+      const lot = await this.s.get('lot:' + String(id));
+      if (!lot) throw new Error('Лот не найден');
+      return { lot };
+    }
+    if (op === 'post') {
+      if (!MARKET_ITEMS[item]) throw new Error('Этот товар нельзя продать');
+      qty = Math.floor(+qty); price = Math.floor(+price);
+      if (!(qty >= 1 && qty <= 999)) throw new Error('Количество от 1 до 999');
+      if (!(price >= 1 && price <= 1000000)) throw new Error('Цена от 1 до 1 000 000');
+      const mine = await this.lots(await this.myKeys(uid));
+      if (mine.filter(l => l.status === 'open').length >= MAX_OPEN) throw new Error(`Не больше ${MAX_OPEN} лотов сразу`);
+      const lid = Date.now().toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 6);
+      const name = String(user.name || 'Фермер').replace(/[<>&"]/g, '').slice(0, 24) || 'Фермер';
+      const lot = { id: lid, seller: uid, name, item, qty, price, status: 'open', t: Date.now() };
+      await this.s.put({ ['lot:' + lid]: lot, ['open:' + lid]: 1, [`u:${uid}:${lid}`]: 1 });
+      return { lot };
+    }
+    if (op === 'buy' || op === 'cancel') {
+      const lot = await this.s.get('lot:' + String(id));
+      if (!lot || lot.status !== 'open') throw new Error('Лот уже купили или сняли');
+      if (op === 'buy') {
+        if (lot.seller === uid) throw new Error('Это твой лот');
+        Object.assign(lot, { status: 'sold', buyer: uid, soldAt: Date.now() });
+      } else {
+        if (lot.seller !== uid) throw new Error('Это не твой лот');
+        lot.status = 'cancel';
+      }
+      await this.s.put('lot:' + lot.id, lot);
+      await this.s.delete('open:' + lot.id);
+      if (op === 'buy') await this.notify(lot);
+      return { lot };
+    }
+    if (op === 'claim') {
+      const sold = (await this.lots(await this.myKeys(uid))).filter(l => l.status === 'sold' && !l.claimed);
+      let coins = 0;
+      for (const l of sold) { l.claimed = true; coins += payout(l.price); await this.s.put('lot:' + l.id, l); }
+      return { coins, lots: sold };
+    }
+    throw new Error('Неизвестная операция');
+  }
+  async notify(lot) {
+    if (!this.env.BOT_TOKEN) return;
+    try {
+      await tg(this.env, 'sendMessage', { chat_id: Number(lot.seller),
+        text: `💰 Твой лот купили: ${MARKET_ITEMS[lot.item]} ×${lot.qty} за ${lot.price} 🪙\nЗайди в игру → 📦 → 🤝 Рынок, чтобы забрать ${payout(lot.price)} 🪙 (комиссия 5%).` });
+    } catch (e) { console.error(e); }
+  }
 }
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
@@ -144,6 +237,16 @@ export default {
       };
       const r = await tg(env, 'createInvoiceLink', inv);
       return r.ok ? json({ link: r.result }) : json({ error: r.description || 'Telegram error' }, 502);
+    }
+
+    if (url.pathname === '/api/market' && request.method === 'POST') {
+      if (!env.BOT_TOKEN || !env.MARKET) return json({ error: 'Рынок ещё не подключён' }, 503);
+      let body; try { body = await request.json(); } catch { return json({ error: 'bad request' }, 400); }
+      const user = await checkInitData(body.initData, env.BOT_TOKEN);
+      if (!user) return json({ error: 'Открой игру через Telegram' }, 401);
+      const { op, id, item, qty, price } = body;
+      const stub = env.MARKET.get(env.MARKET.idFromName('global'));
+      return stub.fetch('https://market/op', { method: 'POST', body: JSON.stringify({ op, id, item, qty, price, user: { id: user.id, name: user.first_name || user.username || 'Фермер' } }) });
     }
 
     if (url.pathname === '/tg-status') {
