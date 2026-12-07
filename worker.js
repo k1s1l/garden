@@ -146,6 +146,16 @@ export default {
       return r.ok ? json({ link: r.result }) : json({ error: r.description || 'Telegram error' }, 502);
     }
 
+    if (url.pathname === '/tg-status') {
+      if (!env.BOT_TOKEN) return json({ error: 'BOT_TOKEN не задан' }, 500);
+      const info = await tg(env, 'getWebhookInfo', {});
+      const me = await tg(env, 'getMe', {});
+      const r = info.result || {};
+      return json({ bot: me.result && me.result.username, webhook_url: r.url, pending_updates: r.pending_update_count,
+        last_error: r.last_error_message || null, last_error_at: r.last_error_date ? new Date(r.last_error_date * 1000).toISOString() : null,
+        allowed_updates: r.allowed_updates });
+    }
+
     if (url.pathname === '/tg-setup') {
       if (!env.BOT_TOKEN) {
         return new Response('BOT_TOKEN не задан. Добавь секрет BOT_TOKEN в Cloudflare: Settings → Variables and Secrets.', { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8' } });
