@@ -495,7 +495,8 @@ function near(){
     ...decor.filter(d=>D(d.id).fruit).map(d=>({k:'tree',o:d,x:d.x,y:d.y+26})),
     {k:'well',x:WELL.x,y:WELL.y+20},{k:'stall',x:STALL.x,y:STALL.y+30},{k:'gate',x:GATE.x-20,y:GATE.y},{k:'mail',x:MAIL.x,y:MAIL.y+10},
     {k:'trough',x:TROUGH.x,y:TROUGH.y+30},{k:'house',x:HOUSE.x,y:HOUSE.y+72},{k:'pigbuy',x:PEN.x+PEN.w-50,y:PEN.y+PEN.h-30},
-    {k:'fish',x:POND.x-128,y:POND.y},{k:'fish',x:POND.x,y:POND.y-64},{k:'fish',x:POND.x-40,y:POND.y+62}];
+];
+  {const ex=((P.x-POND.x)/108)**2+((P.y+10-POND.y)/52)**2;if(ex<2.6)cand.push({k:'fish',x:P.x,y:P.y+6+28})}
   for(const L of LOTS){if(land.includes(L.id))cand.push({k:'anishop',o:L,x:L.sign.x,y:L.sign.y+20},{k:'feed',o:L,x:L.feed.x,y:L.feed.y+20});else cand.push({k:'lotbuy',o:L,x:L.gate.x,y:L.gate.y})}
   for(const c of cand){const d=Math.hypot(c.x-P.x,c.y-(P.y+6));if(d<(c.k==='plot'?50:c.k==='tree'?44:60)&&d<bd){bd=d;best=c}}
   return best;
@@ -708,7 +709,7 @@ function draw(){
   for(const f of flies)E('🦋',f.x,f.y+Math.sin(t*8+f.a)*3,16);
   }
   if(!build){const n=near();if(n){ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.lineDashOffset=-t*20;ctx.beginPath();
-    n.k==='fish'?ctx.arc(n.x,n.y-14,40,0,7):n.k==='plot'?ctx.roundRect(n.x-40,n.y-40,80,80,12):ctx.arc(n.x,n.y-(n.k==='tree'?40:14),n.k==='tree'?52:46,0,7);ctx.stroke();ctx.setLineDash([])}}
+    n.k==='fish'?ctx.arc(P.x,P.y-8,40,0,7):n.k==='plot'?ctx.roundRect(n.x-40,n.y-40,80,80,12):ctx.arc(n.x,n.y-(n.k==='tree'?40:14),n.k==='tree'?52:46,0,7);ctx.stroke();ctx.setLineDash([])}}
   for(const p of pops){ctx.globalAlpha=Math.min(1,p.life*2);if(p.chip){p.x+=(p.vx||0)/60;ctx.fillStyle=p.chip;ctx.fillRect(p.x-3,p.y-2,6,4)}else if(p.drop)circ(p.x,p.y,3,'#4fb3ff');
     else if(p.small)E(p.s,p.x,p.y,16);
     else{ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#0007';ctx.strokeText(p.s,p.x,p.y);ctx.fillStyle='#fff';ctx.fillText(p.s,p.x,p.y)}}
@@ -946,7 +947,7 @@ function forestSolid(x,y){if(inWater(x,y+8))return true;
 function nearForest(){let best=null,bd=1e9;
   const c=[...FT.filter(o=>o.hp>0&&!o.fall).map(o=>({k:'chop',o,x:o.x,y:o.y+20,r:40})),...ROCKS.filter(o=>o.hp>0).map(o=>({k:'mine',o,x:o.x,y:o.y+24,r:40})),
     ...BUSH.filter(o=>o.ripe).map(o=>({k:'bush',o,x:o.x,y:o.y+16,r:40})),...finds.map(o=>({k:'find',o,x:o.x,y:o.y,r:36})),...wild.map(o=>({k:'catch',o,x:o.x,y:o.y,r:42})),{k:'exit',x:ENTR.x,y:ENTR.y,r:60}];
-  {const sy=streamY(P.x);if(!(P.x>BR.x0-30&&P.x<BR.x1+30))c.push({k:'fish',x:P.x,y:P.y+6>sy?sy+38:sy-34,r:30})}
+  {const sy=streamY(P.x);if(!(P.x>BR.x0-30&&P.x<BR.x1+30)){const dd=Math.abs(P.y+6-sy);if(dd<70)c.push({k:'fish',x:P.x,y:P.y+6+30,r:31})}}
   for(const o of c){const d=Math.hypot(o.x-P.x,o.y-(P.y+6));if(d<o.r&&d<bd){bd=d;best=o}}return best}
 function actionForest(n){
   if(n.k==='exit')return{ic:'🏡',l:'На ферму'};

@@ -273,6 +273,13 @@ export default {
         { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     }
 
-    return env.ASSETS.fetch(request);
+    const res = await env.ASSETS.fetch(request);
+    // Telegram's webview caches pages hard: make the game page always check for a new version
+    if ((res.headers.get('content-type') || '').includes('text/html')) {
+      const r2 = new Response(res.body, res);
+      r2.headers.set('cache-control', 'no-cache, must-revalidate');
+      return r2;
+    }
+    return res;
   },
 };
