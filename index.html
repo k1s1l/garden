@@ -25,7 +25,7 @@
   .slot.star{background:#f3e9ff}
   .slot small{position:absolute;bottom:1px;right:4px;font-size:10px;font-weight:800;color:#555}
   .can{position:absolute;left:10px;bottom:84px;background:#fffffff0;border-radius:14px;padding:6px 10px;display:flex;align-items:center;gap:6px;font-weight:800;font-size:13px;box-shadow:0 3px 0 #0003}
-  .drops{display:flex;gap:2px}.drops i{width:9px;height:14px;border-radius:5px 5px 6px 6px;background:#d6e6f2}.drops i.f{background:#2f9bff}
+  .drops{display:flex;gap:2px}.drops i{width:7px;height:14px;border-radius:5px 5px 6px 6px;background:#d6e6f2}.drops i.f{background:#2f9bff}
   .act{position:absolute;right:14px;bottom:18px;width:86px;height:86px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#ffe07a,#ff9f1a);box-shadow:0 5px 0 #b35f00,0 8px 16px #0004;font-size:34px;display:grid;place-items:center;cursor:pointer;transition:transform .1s,opacity .2s}
   .act:active,.act.tap{transform:translateY(3px) scale(.95)}
   .act.off{opacity:.45;filter:grayscale(1)}
@@ -125,7 +125,7 @@
   <div class="toast" id="toast"></div>
   <div class="fade" id="fade"></div>
 
-  <div class="modal" id="mHouse"><div class="sheet"><div id="houseBody"></div><button class="btn close" data-close>Закрыть</button></div></div>
+  <div class="modal" id="mHouse"><div class="sheet"><div class="tabs" id="houseTabs"></div><div id="houseBody" class="scroll"></div><button class="btn close" data-close>Закрыть</button></div></div>
 
   <div class="modal" id="mEnergy"><div class="sheet">
     <h3>⚡ Энергия</h3><p>Тратится на рубку деревьев и добычу камня. Восстанавливается сама: 1 единица за 3 минуты (в прототипе — за 3 секунды).</p>
@@ -204,8 +204,22 @@ const LV=[null,
   {n:'Каменная с поливом',sp:1.8,yd:3,b:8,c:150,w:8,r:6,d:'поливать не нужно, урожай ×3'}];
 const HL=[null,
   {n:'Домик',e:'🏠',cap:12,b:0,d:'Корзина на 12'},
-  {n:'Дом с верандой',e:'🏡',cap:16,b:15,c:300,w:20,r:10,d:'Корзина на 16 · +15 ✨'},
-  {n:'Усадьба',e:'🏰',cap:20,b:40,c:800,w:40,r:30,d:'Корзина на 20 · +40 ✨'}];
+  {n:'Дом с верандой',e:'🏡',cap:16,b:15,en:5,tl:2,c:300,w:20,r:10},
+  {n:'Усадьба',e:'🏘️',cap:20,b:40,en:10,tl:3,kitchen:1,c:800,w:40,r:30},
+  {n:'Каменный особняк',e:'🏛️',cap:24,b:70,en:15,tl:4,kitchen:1,regen:1.25,c:2000,w:80,r:60},
+  {n:'Фермерский замок',e:'🏰',cap:30,b:120,en:25,tl:4,kitchen:1,regen:1.5,rent:300,c:5000,w:150,r:120}];
+HL[1].en=0;HL[1].tl=1;
+const housePerks=h=>[`🧺 Корзина на ${h.cap}`,h.en?`⚡ Энергия +${h.en}`:'',`🧰 Инструменты до ур. ${h.tl}`,h.kitchen?'🍳 Кухня':'',h.regen?`⚡ Восстановление ×${h.regen}`:'',h.rent?`🪙 Рента ${h.rent} в день`:'',h.b?`✨ +${h.b} красоты`:''].filter(Boolean);
+const SHED={x:350,y:200};
+const TOOLS={
+  axe:{e:'🪓',n:'Топор',lv:[{d:'3 удара на дерево'},{d:'2 удара на дерево',c:250,w:10,r:5},{d:'1 удар на дерево',c:800,w:25,r:15},{d:'1 удар и +2 🪵 с дерева',c:2000,w:50,r:40}]},
+  pick:{e:'⛏️',n:'Кирка',lv:[{d:'3 удара на камень'},{d:'2 удара на камень',c:250,w:10,r:5},{d:'1 удар на камень',c:800,w:20,r:20},{d:'1 удар и +2 🪨 с камня',c:2000,w:40,r:50}]},
+  shovel:{e:'🪏',n:'Лопата',lv:[{d:'Обычный урожай'},{d:'Шанс 30% на +1 урожай',c:200,w:8,r:2},{d:'Шанс 50% на +1 урожай',c:700,w:20,r:10},{d:'Шанс 75% на +1 урожай',c:1800,w:40,r:30}]},
+  can:{e:'🪣',n:'Лейка',lv:[{d:'5 поливов'},{d:'8 поливов',c:150,w:6},{d:'12 поливов',c:600,w:15,r:8},{d:'16 поливов',c:1500,w:30,r:20}]}};
+const CANCAP=[5,8,12,16],SHOVEL=[0,.3,.5,.75];
+const RECIPES=[
+  {id:'omelet',need:{egg:2,milk:1}},{id:'fishpie',need:{karas:2,egg:1}},{id:'sweater',need:{wool:3}},
+  {id:'pillow',need:{fluff:4}},{id:'pasta',need:{truffle:2,milk:1}},{id:'uha',need:{trout:2,pike:1}},{id:'cheesecake',need:{cheese:1,egg:2,milk:1}}];
 const DECOR=[
   {id:'apple',e:'🍎',n:'Яблоня',c:120,b:6,fruit:'🍎',fp:20,ft:14,ftree:'#5fae3c'},
   {id:'pear',e:'🍐',n:'Груша',c:150,b:6,fruit:'🍐',fp:24,ft:15,ftree:'#6cb540'},
@@ -245,6 +259,8 @@ const GOODS={
   fluff:{e:'☁️',n:'Кроличий пух',p:45},wool:{e:'🧶',n:'Шерсть',p:80},cheese:{e:'🧀',n:'Козий сыр',p:170},milk:{e:'🥛',n:'Молоко',p:110},
   karas:{e:'🐟',n:'Карась',p:25},shrimp:{e:'🦐',n:'Креветка',p:40},ersh:{e:'🐡',n:'Ёрш',p:70},carp:{e:'🎏',n:'Карп',p:60},
   turtle:{e:'🐢',n:'Черепаха',p:180},goldfish:{e:'🐠',n:'Золотая рыбка',p:320},boot:{e:'🥾',n:'Старый сапог',p:3},
+  omelet:{e:'🍳',n:'Омлет',p:200},fishpie:{e:'🥧',n:'Рыбный пирог',p:130},sweater:{e:'🧥',n:'Свитер',p:340},pillow:{e:'🛏️',n:'Пуховая подушка',p:260},
+  pasta:{e:'🍝',n:'Паста с трюфелем',p:380},uha:{e:'🍲',n:'Уха',p:400},cheesecake:{e:'🍰',n:'Сырник-торт',p:380},
   trout:{e:'🐟',n:'Форель',p:70},crab:{e:'🦀',n:'Рак',p:55},pike:{e:'🦈',n:'Щука',p:140},ring:{e:'💍',n:'Кольцо со дна',p:260}};
 const TI=k=>k==='wood'?{e:'🪵',n:'Брёвна',p:6}:k==='stone'?{e:'🪨',n:'Камень',p:10}:GOODS[k];
 const FISH={pond:[['karas',40],['shrimp',18],['carp',14],['ersh',12],['boot',8],['turtle',2,1],['goldfish',1,1]],
@@ -262,8 +278,8 @@ const WELL={x:600,y:300},STALL={x:420,y:920},HOUSE={x:150,y:220},GATE={x:WW-40,y
 let wood=DEMO?16:0,stone=DEMO?8:0,energy=30,houseLv=1,pets=[],scene='farm';
 // paid stuff: vip end time, outfits, golden can, fertilizer end time, rainbow seeds, decor credits, starter pack
 let prem={vipUntil:0,outfit:'',outfits:[],goldCan:false,fertUntil:0,rainbow:0,credits:{},starter:0,starterAt:0,gift:''};
-const isVip=()=>prem.vipUntil>Date.now(),maxEn=()=>isVip()?50:30,fertOn=()=>prem.fertUntil>Date.now();
-let inv={},herd=[],land=DEMO?['hen']:[],rod=0,drops=[],fishing=null,pendingLot=null;
+const isVip=()=>prem.vipUntil>Date.now(),maxEn=()=>30+(HL[houseLv]?HL[houseLv].en||0:0)+(isVip()?20:0),wcap=()=>CANCAP[tools.can],fertOn=()=>prem.fertUntil>Date.now();
+let tools={axe:0,pick:0,shovel:0,can:0},inv={},herd=[],land=DEMO?['hen']:[],rod=0,drops=[],fishing=null,pendingLot=null;
 let coins=DEMO?1500:300,water=5,basket=[],sel=0,decor=[],plots=[],pigs=[],truffles=[],xp=0,level=DEMO?4:1;
 for(let r=0;r<4;r++)for(let c=0;c<4;c++)plots.push({x:PX+c*PS,y:PY+r*PS,own:r*4+c<6,lv:1,s:null,st:0,g:0,wet:false,bug:false});
 [[0,1,3,1],[1,0,2,0],[2,2,1,1],[4,3,2,1],[5,1,0,0]].forEach(([i,s,st,w])=>Object.assign(plots[i],{s:SEEDS[s],st,wet:!!w}));
@@ -283,14 +299,14 @@ const TGU=TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user||null;
 const CLOUD=TG&&TG.CloudStorage&&TG.isVersionAtLeast&&TG.isVersionAtLeast('6.9')?TG.CloudStorage:null;
 const CK=['g0','g1','g2','g3','g4','g5','g6','g7','g8','g9'];
 function applySave(d){
-  ({coins,water,decor,xp,level}=d);wood=d.wood||0;stone=d.stone||0;energy=d.energy??30;prem=Object.assign(prem,d.prem||{});inv=d.inv||{};land=d.land||[];rod=d.rod||0;drops=d.drops||[];
+  ({coins,water,decor,xp,level}=d);wood=d.wood||0;stone=d.stone||0;energy=d.energy??30;prem=Object.assign(prem,d.prem||{});inv=d.inv||{};tools=Object.assign({axe:0,pick:0,shovel:0,can:0},d.tools||{});land=d.land||[];rod=d.rod||0;drops=d.drops||[];
   herd=(d.herd||[]).filter(a=>KINDS[a.k]).map(a=>Object.assign(newAni(a.k,a.adult),a));houseLv=d.houseLv||1;pets=(d.pets||[]).map(p=>Object.assign({x:560,y:800,tx:0,ty:0,walk:0,face:1},p));d.plots.forEach((p,i)=>Object.assign(plots[i],p,{s:p.s==null?null:SEEDS[p.s]}));
   pigs=d.pigs.map(p=>Object.assign(newPig(p.adult,true),p));basket=d.basket||[]}
 function load(){if(DEMO)return;let loc=null;try{loc=JSON.parse(localStorage.getItem(SAVE));if(loc)applySave(loc)}catch(e){}
   if(CLOUD)try{CLOUD.getItems(CK,(err,v)=>{if(err||!v||!v.g0)return;try{const d=JSON.parse(CK.map(k=>v[k]||'').join(''));
     if(!loc||(d.ts||0)>(loc.ts||0)){applySave(d);try{localStorage.setItem(SAVE,JSON.stringify(d))}catch(e){}renderBar();renderHud();toast('☁️ Прогресс загружен из Telegram')}}catch(e){}})}catch(e){}}
 let lastCloud='',cloudAt=0;
-function save(force){if(DEMO)return;try{const o={coins,water,decor,xp,level,basket,wood,stone,energy:Math.floor(energy),houseLv,prem,inv,land,rod,drops:drops.slice(0,40),herd:herd.map(a=>({k:a.k,adult:a.adult,feeds:a.feeds,hungry:a.hungry,timer:+a.timer.toFixed(1)})),pets:pets.map(p=>({e:p.e,n:p.n,b:p.b})),
+function save(force){if(DEMO)return;try{const o={coins,water,decor,xp,level,basket,wood,stone,energy:Math.floor(energy),houseLv,tools,prem,inv,land,rod,drops:drops.slice(0,40),herd:herd.map(a=>({k:a.k,adult:a.adult,feeds:a.feeds,hungry:a.hungry,timer:+a.timer.toFixed(1)})),pets:pets.map(p=>({e:p.e,n:p.n,b:p.b})),
   plots:plots.map(p=>({own:p.own,lv:p.lv,s:p.s?SEEDS.indexOf(p.s):null,st:p.st,g:+p.g.toFixed(2),wet:p.wet})),
   pigs:pigs.map(p=>({adult:p.adult,feeds:p.feeds,hungry:p.hungry,timer:+p.timer.toFixed(1),gold:p.gold}))};
   const body=JSON.stringify(o);o.ts=Date.now();const str=JSON.stringify(o);
@@ -340,7 +356,7 @@ function renderBar(){const b=$('bar'),sl=b.scrollLeft;b.innerHTML='';
     d.onclick=()=>{if(s.star&&!prem.rainbow){openShop('special');toast('🌈 Радужные семена — 300 🪙 за урожай');return}if(lock){toast(`${s.e} ${s.n} откроется на уровне ${s.lv}`);return}sel=i;renderBar()};b.appendChild(d)});b.scrollLeft=sl}
 function renderHud(){$('coins').textContent=coins;$('bk').textContent=basket.length;$('beauty').textContent=beauty();$('lvl').textContent=level;$('xpb').style.width=(xp/xpNeed()*100)+'%';
   $('wood').textContent=wood;$('stone').textContent=stone;$('energy').textContent=Math.floor(energy)+'/'+maxEn();$('bk').textContent=basket.length+'/'+cap();
-  $('drops').innerHTML=Array.from({length:5},(_,i)=>`<i class="${i<water||prem.goldCan?'f':''}"></i>`).join('');$('drops').classList.toggle('inf',prem.goldCan);$('canBox').firstChild.textContent=prem.goldCan?'🏆 ':'🪣 ';
+  $('drops').innerHTML=Array.from({length:wcap()},(_,i)=>`<i class="${i<water||prem.goldCan?'f':''}"></i>`).join('');$('drops').classList.toggle('inf',prem.goldCan);$('canBox').firstChild.textContent=prem.goldCan?'🏆 ':'🪣 ';
   $('lvl').textContent=level+(isVip()?' 👑':'');$('invN').textContent=invN()}
 function renderCat(){const c=$('cat');
   const items=[{id:'up',e:'⬆️',n:'Улучшить грядку',lbl:'🪙 🪵 🪨'},{id:'buy',e:'➕',n:'Новая грядка',lbl:cost(plotCost())},...DECOR,{id:'del',e:'🗑',n:'Убрать',lbl:'+50%'}];
@@ -427,7 +443,7 @@ function grant(id){
     case'energy_full':energy=maxEn();msg='⚡ Энергия полная!';break;
     case'grow_all':growAll();msg='⏩ Всё выросло!';break;
     case'fert':prem.fertUntil=Math.max(Date.now(),prem.fertUntil)+D_;msg='🧪 Удобрение: всё растёт ×2 сутки';break;
-    case'gold_can':prem.goldCan=true;water=5;msg='🏆 Золотая лейка: вода бесконечная!';break;
+    case'gold_can':prem.goldCan=true;water=wcap();msg='🏆 Золотая лейка: вода бесконечная!';break;
     case'rainbow5':prem.rainbow+=5;sel=SEEDS.length-1;msg='🌈 +5 радужных семян';break;
     case'gold_pig':{const pg=newPig(true,true);pg.gold=true;pg.x=PEN.x+PEN.w/2;pg.y=PEN.y+PEN.h/2;pigs.push(pg);msg='🐷 Золотой поросёнок уже в загоне!';break}
     case'decor_sak':case'decor_peach':case'decor_fount':{const k=id.slice(6);prem.credits[k]=(prem.credits[k]||0)+1;msg=`${D(k).e} ${D(k).n}: выбери место в 🔨 Стройке`;break}
@@ -440,7 +456,7 @@ function grant(id){
 function growAll(){for(const p of plots)if(p.own&&p.s&&p.st<3){p.st=3;p.g=0;p.wet=false;sparkle(p.x,p.y)}
   for(const dc of decor)if(D(dc.id).fruit)dc.g=1;if(typeof BUSH!=='undefined')for(const b of BUSH){b.ripe=true;b.g=1}}
 $('rush').onclick=()=>buy('grow_all');
-if(/[?&]test/.test(location.search)){window.__st=()=>JSON.parse(JSON.stringify({coins,wood,stone,energy:Math.floor(energy),prem,pigs:pigs.length,cap:cap(),water,inv,land,rod,herd:herd.map(a=>a.k+(a.adult?'':'*')),drops:drops.length}));
+if(/[?&]test/.test(location.search)){window.__house=(lv,tl)=>{houseLv=lv;if(tl)tools=tl;renderHud()};window.__tools=()=>tools;window.__st=()=>JSON.parse(JSON.stringify({houseLv,tools,coins,wood,stone,energy:Math.floor(energy),prem,pigs:pigs.length,cap:cap(),water,inv,land,rod,herd:herd.map(a=>a.k+(a.adult?'':'*')),drops:drops.length}));
   window.__set=o=>{if(o.coins!=null)coins=o.coins;if(o.wood!=null)wood=o.wood;if(o.stone!=null)stone=o.stone;if(o.inv)inv=o.inv;if(o.pos){P.x=o.pos[0];P.y=o.pos[1]}if(o.basket)basket=o.basket;if(o.energy!=null)energy=o.energy;renderHud()};
   window.__act=()=>doAction();window.__near=()=>{const n=near();return n&&n.k};window.__fish=()=>fishing&&fishing.st;window.__lot=id=>openLot(lotOf(id));window.__tick=s=>{for(let i=0;i<s*30;i++)update(1/30)}}
 window.__prem=()=>prem;window.__buy=buy;
@@ -465,7 +481,7 @@ const T=40;
 function blocked(x,y,big){
   if(x<80||x>WW-80||y<140||y>WH-70)return true;
   for(const p of plots)if(Math.abs(x-p.x)<(big?66:56)&&Math.abs(y-p.y)<(big?70:56))return true;
-  const R=[[HOUSE.x-125,HOUSE.y-180,250,250],[WELL.x-50,WELL.y-90,100,130],[STALL.x-75,STALL.y-90,150,130],[GATE.x-60,GATE.y-100,120,140],[MAIL.x-20,MAIL.y-40,40,60],[PEN.x-10,PEN.y-10,PEN.w+20,PEN.h+20],[125,1180,590,560],[POND.x-110,POND.y-60,220,110]];
+  const R=[[HOUSE.x-125,HOUSE.y-180,250,250],[SHED.x-55,SHED.y-70,110,110],[WELL.x-50,WELL.y-90,100,130],[STALL.x-75,STALL.y-90,150,130],[GATE.x-60,GATE.y-100,120,140],[MAIL.x-20,MAIL.y-40,40,60],[PEN.x-10,PEN.y-10,PEN.w+20,PEN.h+20],[125,1180,590,560],[POND.x-110,POND.y-60,220,110]];
   for(const [rx,ry,rw,rh] of R)if(x>rx&&x<rx+rw&&y>ry&&y<ry+rh)return true;
   return decor.some(d=>Math.hypot(d.x-x,d.y-y)<((big||D(d.id).fruit)?62:20));
 }
@@ -494,7 +510,7 @@ function near(){
   const cand=[...plots.map(p=>({k:'plot',o:p,x:p.x,y:p.y})),
     ...decor.filter(d=>D(d.id).fruit).map(d=>({k:'tree',o:d,x:d.x,y:d.y+26})),
     {k:'well',x:WELL.x,y:WELL.y+20},{k:'stall',x:STALL.x,y:STALL.y+30},{k:'gate',x:GATE.x-20,y:GATE.y},{k:'mail',x:MAIL.x,y:MAIL.y+10},
-    {k:'trough',x:TROUGH.x,y:TROUGH.y+30},{k:'house',x:HOUSE.x,y:HOUSE.y+72},{k:'pigbuy',x:PEN.x+PEN.w-50,y:PEN.y+PEN.h-30},
+    {k:'trough',x:TROUGH.x,y:TROUGH.y+30},{k:'house',x:HOUSE.x,y:HOUSE.y+72},{k:'shed',x:SHED.x,y:SHED.y+46},{k:'pigbuy',x:PEN.x+PEN.w-50,y:PEN.y+PEN.h-30},
 ];
   {const ex=((P.x-POND.x)/108)**2+((P.y+10-POND.y)/52)**2;if(ex<2.6)cand.push({k:'fish',x:P.x,y:P.y+6+28})}
   for(const L of LOTS){if(land.includes(L.id))cand.push({k:'anishop',o:L,x:L.sign.x,y:L.sign.y+20},{k:'feed',o:L,x:L.feed.x,y:L.feed.y+20});else cand.push({k:'lotbuy',o:L,x:L.gate.x,y:L.gate.y})}
@@ -512,7 +528,8 @@ function actionFor(n){
   if(!n)return null;
   if(scene==='forest')return actionForest(n);
   if(n.k==='house')return{ic:HL[houseLv].e,l:'Дом'};
-  if(n.k==='well')return water<5?{ic:'🪣',l:'Набрать воды'}:{ic:'🪣',l:'Лейка полная',off:1};
+  if(n.k==='shed')return{ic:'🧰',l:'Сарай'};
+  if(n.k==='well')return water<wcap()?{ic:'🪣',l:'Набрать воды'}:{ic:'🪣',l:'Лейка полная',off:1};
   if(n.k==='stall')return basket.length?{ic:'🪙',l:`Продать (${basket.length})`}:{ic:'🧺',l:'Корзина пустая',off:1};
   if(n.k==='gate')return{ic:'🌲',l:'В лес'};
   if(n.k==='mail')return{ic:'👥',l:'Друзья'};
@@ -535,12 +552,13 @@ function doAction(){
   P.busy=0.35;haptic();const tb=$('act');tb.classList.add('tap');setTimeout(()=>tb.classList.remove('tap'),120);
   if(scene==='forest'){doForest(n);renderHud();return}
   if(n.k==='house'){openHouse();return}
+  if(n.k==='shed'){openHouse('tools');return}
   if(n.k==='fish'){startFishing('pond');renderHud();return}
   if(n.k==='lotbuy'||n.k==='anishop'){openLot(n.o);return}
   if(n.k==='feed'){let fed=0;for(const a of herdIn(n.o.id)){if(!a.hungry)continue;const i=feedItem();if(i<0)break;const f=basket.splice(i,1)[0];
       a.hungry=false;a.timer=KINDS[a.k].t*(DEMO?.4:1);a.heart=1.5;fed++;pop(n.o.feed.x,n.o.feed.y-20-fed*16,f.e)}
     toast(`🥣 Покормил: ${fed}`);addXp(fed*2);renderHud();save();return}
-  if(n.k==='well'){water=5;pop(WELL.x,WELL.y-30,'💧💧💧');toast('🪣 Лейка полная')}
+  if(n.k==='well'){water=wcap();pop(WELL.x,WELL.y-30,'💧💧💧');toast('🪣 Лейка полная')}
   else if(n.k==='stall'){const sum=basket.reduce((s,x)=>s+x.p,0);pop(STALL.x,STALL.y-40,'+'+sum+' 🪙');coins+=sum;addXp(basket.length);basket=[];toast(`🪙 Продано на ${sum} монет`)}
   else if(n.k==='gate')goForest();
   else if(n.k==='mail')$('mFriend').classList.add('show');
@@ -553,7 +571,7 @@ function doAction(){
     if(!p.own){pay(plotCost());p.own=true;sparkle(p.x,p.y);pop(p.x,p.y-40,'Новая грядка!')}
     else if(p.bug){p.bug=false;pop(p.x,p.y-20,'🐛💨');coins+=3;toast('🐛 Жук прогнан! +3 🪙')}
     else if(!p.s){const s=SEEDS[sel];coins-=s.c;if(s.star){prem.rainbow--;if(!prem.rainbow)sel=0;renderBar()}Object.assign(p,{s,st:0,g:0,wet:p.lv>=3});pop(p.x,p.y-20,'🌱');P.hold='🌱'}
-    else if(p.st>=3){for(let i=0;i<p.lv&&basket.length<cap();i++)basket.push({e:p.s.e,p:p.s.p,type:'veg'});pop(p.x,p.y-26,p.s.e+(p.lv>1?' ×'+p.lv:''));P.hold=p.s.e;Object.assign(p,{s:null,st:0,wet:false});addXp(2+p.lv)}
+    else if(p.st>=3){const yld=p.lv+(Math.random()<SHOVEL[tools.shovel]?1:0);for(let i=0;i<yld&&basket.length<cap();i++)basket.push({e:p.s.e,p:p.s.p,type:'veg'});pop(p.x,p.y-26,p.s.e+(yld>1?' ×'+yld:''));P.hold=p.s.e;Object.assign(p,{s:null,st:0,wet:false});addXp(2+p.lv)}
     else if(!p.wet){if(!prem.goldCan)water--;p.wet=true;P.hold='💧';for(let i=0;i<6;i++)pops.push({x:p.x+rnd(-20,20),y:p.y-10,drop:1,life:.6,vy:rnd(20,60)})}}
   renderHud();
 }
@@ -583,8 +601,8 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 cv.tabIndex=0;cv.style.outline='none';cv.addEventListener('pointerdown',()=>cv.focus());try{window.focus();cv.focus()}catch(e){}
 if(!DEMO&&matchMedia('(pointer:fine)').matches){const h=document.createElement('div');h.className='keys';
   h.innerHTML='<b>WASD</b> ходить · <b>Shift</b> бег · <b>E</b>/<b>Пробел</b> действие<br><b>1–0</b> семена · <b>B</b> стройка · <b>F</b> рейтинг · <b>Esc</b> закрыть';$('app').appendChild(h)}
-function clampCam(){const MW=scene==='forest'?FW:WW,MH=scene==='forest'?FH:WH;cam.x=Math.max(0,Math.min(MW-W,cam.x));cam.y=Math.max(0,Math.min(MH-H+(build?170:0),cam.y));if(W>MW)cam.x=(MW-W)/2}
-function solid(x,y){if(scene==='forest')return forestSolid(x,y);const hw=[0,85,105,115][houseLv];
+function clampCam(){const MW=scene==='forest'?FW:WW,MH=scene==='forest'?FH:WH;cam.x=Math.max(0,Math.min(MW-W,cam.x));cam.y=Math.max(scene==='forest'?0:-90,Math.min(MH-H+(build?170:0),cam.y));if(W>MW)cam.x=(MW-W)/2}
+function solid(x,y){if(scene==='forest')return forestSolid(x,y);const hw=[0,85,105,115,119,123][houseLv];
   return(Math.abs(x-HOUSE.x)<hw&&y>HOUSE.y-60&&y<HOUSE.y+(houseLv>1?62:50))||((x-POND.x)**2/100**2+(y-POND.y)**2/45**2<1)}
 function dir(){
   if(build)return{x:0,y:0};
@@ -662,7 +680,7 @@ function update(dt){
   if(Math.random()<dt/18){const c=plots.filter(p=>p.own&&p.s&&!p.bug);if(c.length){c[Math.floor(Math.random()*c.length)].bug=true;toast('😈 Петя подложил жука на грядку!')}}
   for(const f of flies){f.a+=dt*(1+Math.sin(t));f.x+=Math.cos(f.a)*30*dt;f.y+=Math.sin(f.a*1.3)*20*dt}
   for(const dk of ducks)dk.a+=dt*0.35;
-  energy=Math.min(maxEn(),energy+dt/3*(isVip()?2:1));if(Math.floor(energy)!==update.le){update.le=Math.floor(energy);renderHud()}
+  energy=Math.min(maxEn(),energy+dt/3*(isVip()?2:1)*(HL[houseLv].regen||1));if(Math.floor(energy)!==update.le){update.le=Math.floor(energy);renderHud()}
   if(scene==='forest')updateForest(dt);
   for(const pt of pets){if(!pt.tx||Math.hypot(pt.tx-pt.x,pt.ty-pt.y)<5){if(Math.random()<dt*.5){pt.tx=rnd(470,700);pt.ty=rnd(740,930)}}else{const dx=pt.tx-pt.x,dy=pt.ty-pt.y,l=Math.hypot(dx,dy);pt.x+=dx/l*40*dt;pt.y+=dy/l*40*dt;pt.walk+=dt*12;pt.face=Math.sign(dx)||pt.face}}
   for(const p of pops){p.y+=p.vy*dt;if(p.chip)p.vy+=300*dt;p.life-=dt}pops=pops.filter(p=>p.life>0);
@@ -702,7 +720,7 @@ function draw(){
   for(const pt of pets)L.push({y:pt.y,f:()=>drawCritter(pt,pt.walk)});
   for(const a of herd)L.push({y:a.y,f:()=>drawAni(a)});
   for(const L_ of LOTS)if(land.includes(L_.id))L.push({y:L_.sign.y+14,f:()=>drawLotSign(L_)},{y:L_.feed.y,f:()=>drawFeeder(L_)},{y:L_.y+40,f:()=>drawShed(L_)});
-  L.push({y:HOUSE.y+40,f:drawHouse},{y:WELL.y+20,f:drawWell},{y:STALL.y+20,f:drawStall},{y:GATE.y+20,f:drawGate},{y:TROUGH.y,f:drawTrough},{y:MAIL.y+10,f:()=>{shadow(MAIL.x,MAIL.y+16,10,4);ctx.fillStyle='#7a5a3a';ctx.fillRect(MAIL.x-2,MAIL.y-4,4,20);E('📫',MAIL.x,MAIL.y-14,30)}});
+  L.push({y:HOUSE.y+40,f:drawHouse},{y:SHED.y+30,f:drawShedB},{y:WELL.y+20,f:drawWell},{y:STALL.y+20,f:drawStall},{y:GATE.y+20,f:drawGate},{y:TROUGH.y,f:drawTrough},{y:MAIL.y+10,f:()=>{shadow(MAIL.x,MAIL.y+16,10,4);ctx.fillStyle='#7a5a3a';ctx.fillRect(MAIL.x-2,MAIL.y-4,4,20);E('📫',MAIL.x,MAIL.y-14,30)}});
   L.push({y:dog.y,f:drawDog},{y:P.y,f:drawPlayer});
   L.sort((a,b)=>a.y-b.y).forEach(o=>o.f());
   if(fishing)drawFishing();
@@ -856,11 +874,14 @@ function drawDecor(d){const it=D(d.id),x=d.x,y=d.y;
   if(it.id==='sak'){shadow(x,y+14,24,7);ctx.fillStyle='#7a4a24';rr(x-4,y-16,8,28,3);circ(x,y-38,24,'#ffb7d0');circ(x-16,y-30,15,'#ffc8db');circ(x+16,y-30,15,'#ffa8c6');circ(x-4,y-46,12,'#ffd8e6');
     if(Math.sin(t*2+x)>.7)pops.push({x:x+rnd(-20,20),y:y-30,s:'🌸',small:1,life:.8,vy:30});return}
   shadow(x,y+it.s*0.38,it.s*0.42,it.s*0.14);E(it.e,x,y,it.s)}
-function drawHouse(){const x=HOUSE.x,y=HOUSE.y,lv=houseLv,hw=[0,80,100,108][lv];shadow(x,y+50,hw+22,16);
+function drawHouse(){const x=HOUSE.x,y=HOUSE.y,L5=houseLv,lv=Math.min(3,houseLv),hw=[0,80,100,108,112,116][L5];shadow(x,y+50,hw+22,16);
+  if(L5>=4)for(const sx of[-1,1]){const tx=x+sx*(hw-4);ctx.fillStyle=L5===5?'#d8cdb8':'#c9bfae';rr(tx-16,y-118,32,160,4);ctx.fillStyle='#00000014';for(let j=0;j<9;j++)ctx.fillRect(tx-16+(j%2)*10,y-110+j*16,16,2);
+    ctx.fillStyle=L5===5?'#7d2fb3':'#8e2c20';ctx.beginPath();ctx.moveTo(tx-22,y-116);ctx.lineTo(tx,y-162);ctx.lineTo(tx+22,y-116);ctx.fill();ctx.fillStyle='#8fd3ff';rr(tx-6,y-96,12,18,6);
+    if(L5===5){ctx.strokeStyle='#444';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(tx,y-162);ctx.lineTo(tx,y-184);ctx.stroke();ctx.fillStyle=sx<0?'#e94b3c':'#ffc107';ctx.beginPath();ctx.moveTo(tx,y-184);ctx.lineTo(tx+16+Math.sin(t*4+sx)*2,y-179);ctx.lineTo(tx,y-173);ctx.fill()}}
   if(lv===3){ctx.fillStyle='#a79e92';rr(x-hw-4,y+18,hw*2+8,30,4);for(let i=0;i<14;i++){ctx.fillStyle=i%2?'#bdb4a8':'#9a9186';rr(x-hw+i*(hw*2/14),y+22+(i%3)*7,hw*2/14-3,7,2)}}
-  ctx.fillStyle=lv===1?'#f4e2c2':lv===2?'#fff0d4':'#f9ecd8';rr(x-hw,y-40,hw*2,lv===3?60:84,6);
+  ctx.fillStyle=lv===1?'#f4e2c2':lv===2?'#fff0d4':L5===4?'#ece4d4':L5===5?'#f6edd9':'#f9ecd8';rr(x-hw,y-40,hw*2,lv===3?60:84,6);
   ctx.strokeStyle='#00000012';ctx.lineWidth=1;for(let i=-30;i<44;i+=10){ctx.beginPath();ctx.moveTo(x-hw,y+i);ctx.lineTo(x+hw,y+i);ctx.stroke()}
-  const roof=lv===1?['#d9473b','#c13d32','#b83a30']:lv===2?['#c8642e','#b0561f','#a14c1a']:['#3f6fb5','#335e9c','#2b528a'];
+  const roof=lv===1?['#d9473b','#c13d32','#b83a30']:lv===2?['#c8642e','#b0561f','#a14c1a']:L5===4?['#a5462c','#8e3a24','#7a301d']:L5===5?['#7d2fb3','#6a2799','#5a2183']:['#3f6fb5','#335e9c','#2b528a'];
   function roofTri(cx,by,w,h){ctx.fillStyle=roof[0];ctx.beginPath();ctx.moveTo(cx-w,by);ctx.lineTo(cx,by-h);ctx.lineTo(cx+w,by);ctx.closePath();ctx.fill();
     ctx.strokeStyle=roof[1];ctx.lineWidth=2;for(let i=1;i<6;i++){const yy=by-i*h/6,ww=w*(1-i/6);ctx.beginPath();ctx.moveTo(cx-ww,yy);ctx.lineTo(cx+ww,yy);ctx.stroke()}ctx.fillStyle=roof[2];ctx.fillRect(cx-w,by-4,w*2,8)}
   if(lv<3){ctx.fillStyle='#8a5a3a';ctx.fillRect(x+hw*0.5,y-100,18,40);roofTri(x,y-36,hw+18,lv===1?74:80)}
@@ -869,7 +890,7 @@ function drawHouse(){const x=HOUSE.x,y=HOUSE.y,lv=houseLv,hw=[0,80,100,108][lv];
     ctx.fillStyle='#fff';circ(x,y-122,10,'#fff');circ(x,y-122,7,'#8fd3ff');
     ctx.fillStyle='#8fd3ff';for(const dx of[-40,18]){ctx.fillStyle='#fff';rr(x+dx-3,y-92,30,34,4);ctx.fillStyle='#8fd3ff';rr(x+dx,y-89,24,28,4)}
     ctx.fillStyle='#8a5a2e';ctx.fillRect(x-hw*0.66-6,y-56,hw*1.32+12,5);for(let i=0;i<=10;i++)ctx.fillRect(x-hw*0.66-4+i*(hw*1.32+8)/10,y-66,3,12);
-    ctx.strokeStyle='#444';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y-162);ctx.lineTo(x,y-182);ctx.stroke();E('🐓',x+2,y-188,16)}
+    ctx.strokeStyle='#444';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y-162);ctx.lineTo(x,y-182);ctx.stroke();E(L5===5?'👑':'🐓',x+2,y-188,16)}
   // door + windows
   ctx.fillStyle='#7a4a24';rr(x-16,y-4,32,48,6);circ(x+9,y+20,3,'#ffd86b');
   const wins=lv===1?[-64,32]:lv===2?[-84,-48,22,58]:[-90,-54,28,64];
@@ -880,6 +901,11 @@ function drawHouse(){const x=HOUSE.x,y=HOUSE.y,lv=houseLv,hw=[0,80,100,108][lv];
     E('🪴',x-hw+10,y+32,18);E('🪴',x+hw-10,y+32,18);E('🏮',x+26,y-10,14);ctx.fillStyle='#c48a4b';rr(x-18,y+56,36,10,3)}
   else{ctx.fillStyle='#c9b08a';rr(x-22,y+42,44,8,3)}
   for(let i=0;i<3;i++){const k=(t*0.4+i/3)%1;ctx.globalAlpha=0.5*(1-k);circ(x+hw*(lv===3?0.42:0.5)+8+k*16,y-(lv===3?168:110)-k*40,6+k*8,'#fff');ctx.globalAlpha=1}}
+function drawShedB(){const x=SHED.x,y=SHED.y;shadow(x,y+30,48,9);
+  ctx.fillStyle='#9a6a3a';rr(x-40,y-16,80,46,4);ctx.fillStyle='#86592e';for(let i=0;i<8;i++)ctx.fillRect(x-38+i*10,y-14,2,42);
+  ctx.fillStyle='#6b4423';ctx.beginPath();ctx.moveTo(x-48,y-12);ctx.lineTo(x,y-44);ctx.lineTo(x+48,y-12);ctx.fill();ctx.fillStyle='#5a3a1a';ctx.fillRect(x-48,y-14,96,5);
+  ctx.fillStyle='#4a2e16';rr(x-14,y+2,28,28,3);ctx.strokeStyle='#9a6a3a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-14,y+2);ctx.lineTo(x+14,y+30);ctx.moveTo(x+14,y+2);ctx.lineTo(x-14,y+30);ctx.stroke();
+  E('🪓',x-28,y+6,14);E('🪏',x+28,y+8,15);ctx.fillStyle='#fff3d6';rr(x-34,y-34,68,18,5);ctx.fillStyle='#5a3a1a';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText('🧰 Сарай',x,y-21)}
 function drawWell(){const x=WELL.x,y=WELL.y;shadow(x,y+28,40,10);
   ctx.fillStyle='#9aa3ad';ctx.beginPath();ctx.ellipse(x,y+10,36,18,0,0,7);ctx.fill();ctx.fillRect(x-36,y-6,72,16);
   for(let i=0;i<6;i++){ctx.fillStyle=i%2?'#a7b0ba':'#8d96a0';rr(x-34+i*12,y-2,10,10,2)}
@@ -962,10 +988,10 @@ function chips(x,y,c){for(let i=0;i<6;i++)pops.push({x:x+rnd(-12,12),y:y+rnd(-20
 function doForest(n){const o=n.o;
   if(n.k==='exit'){goFarm();return}
   if(n.k==='fish'){startFishing('forest');return}
-  if(n.k==='chop'){energy--;o.hp--;o.shake=.3;P.hold='🪓';chips(o.x,o.y-10,'#d9a15f');
-    if(o.hp<=0){o.fall=.01;o.dir=P.x<o.x?1:-1;const n_=2+Math.round(o.s);wood+=n_;pop(o.x,o.y-60,`+${n_} 🪵`);addXp(2)}}
-  else if(n.k==='mine'){energy--;o.hp--;o.shake=.3;P.hold='⛏️';chips(o.x,o.y-10,'#c3cad1');
-    if(o.hp<=0){o.regrow=DEMO?30:45;const n_=1+Math.round(o.s*1.4);stone+=n_;pop(o.x,o.y-40,`+${n_} 🪨`);addXp(2)}}
+  if(n.k==='chop'){energy--;o.hp-=3/[3,2,1,1][tools.axe];o.shake=.3;P.hold='🪓';chips(o.x,o.y-10,'#d9a15f');
+    if(o.hp<=0){o.fall=.01;o.dir=P.x<o.x?1:-1;const n_=2+Math.round(o.s)+(tools.axe>=3?2:0);wood+=n_;pop(o.x,o.y-60,`+${n_} 🪵`);addXp(2)}}
+  else if(n.k==='mine'){energy--;o.hp-=3/[3,2,1,1][tools.pick];o.shake=.3;P.hold='⛏️';chips(o.x,o.y-10,'#c3cad1');
+    if(o.hp<=0){o.regrow=DEMO?30:45;const n_=1+Math.round(o.s*1.4)+(tools.pick>=3?2:0);stone+=n_;pop(o.x,o.y-40,`+${n_} 🪨`);addXp(2)}}
   else if(n.k==='bush'){for(let i=0;i<2&&basket.length<cap();i++)basket.push({e:o.e,p:o.p,type:'fruit'});o.ripe=false;o.g=0;pop(o.x,o.y-30,o.e+' ×2');P.hold=o.e;addXp(1)}
   else if(n.k==='find'){basket.push({e:o.e,p:o.p,type:'find'});finds.splice(finds.indexOf(o),1);sparkle(o.x,o.y,o.rare?'🌟':'✨');pop(o.x,o.y-30,`${o.n} · ${o.p} 🪙`);P.hold=o.e;addXp(o.rare?8:3);
     if(o.rare)toast(`🌟 Редкая находка: ${o.n}!`);respawn.push({k:'find',at:t+8})}
@@ -988,12 +1014,31 @@ function goForest(){fishing=null;$('fade').classList.add('on');setTimeout(()=>{s
   ['bar','hammer','canBox'].forEach(id=>$(id).style.display='none');cam.x=P.x-W/2;cam.y=P.y-H/2;clampCam();$('fade').classList.remove('on');toast('🌲 Лес: руби деревья, ищи редкости и зверей');renderHud()},380)}
 function goFarm(){fishing=null;$('fade').classList.add('on');setTimeout(()=>{scene='farm';P.x=GATE.x-70;P.y=GATE.y+10;dog.x=P.x-30;dog.y=P.y+20;goal=null;
   ['bar','hammer','canBox'].forEach(id=>$(id).style.display='');cam.x=P.x-W/2;cam.y=P.y-H/2;clampCam();$('fade').classList.remove('on');save()},380)}
-function openHouse(){const cur=HL[houseLv],nx=HL[houseLv+1];
+let houseTab='home';
+function openHouse(tab){houseTab=tab||'home';renderHouse();$('mHouse').classList.add('show')}
+function renderHouse(){const cur=HL[houseLv],nx=HL[houseLv+1];
+  $('houseTabs').innerHTML=[['home','🏠 Дом'],['tools','🧰 Сарай'],['kitchen','🍳 Кухня']].map(([k,n])=>`<button class="${k===houseTab?'on':''}" data-k="${k}">${n}</button>`).join('');
+  $('houseTabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{houseTab=b.dataset.k;renderHouse()});
   const need=o=>[['🪙',o.c,coins],['🪵',o.w,wood],['🪨',o.r,stone]].filter(q=>q[1]).map(([e,n,h])=>`<i class="${h<n?'no':''}">${e} ${h}/${n}</i>`).join('');
-  $('houseBody').innerHTML=`<h3>${cur.e} ${cur.n}</h3><p>${cur.d}. Улучшай дом брёвнами и камнем из леса.</p>`+
-    (nx?`<div class="hs"><span class="ic">${nx.e}</span><div><b>${nx.n}</b><span>${nx.d}</span></div></div><div class="need">${need(nx)}</div><button class="btn gold wide" id="houseUp" ${canPay(nx)?'':'disabled style="opacity:.5"'}>⬆ Улучшить дом</button>`:'<p>🏆 Дом прокачан до максимума!</p>');
-  $('mHouse').classList.add('show');
-  const b=$('houseUp');if(b)b.onclick=()=>{if(!canPay(nx))return;pay(nx);houseLv++;$('mHouse').classList.remove('show');sparkle(HOUSE.x,HOUSE.y-40,'🎉');sparkle(HOUSE.x,HOUSE.y,'✨');toast(`🏡 Новый дом: ${nx.n}!`);addXp(15);renderHud();save()}}
+  const B=$('houseBody');
+  if(houseTab==='home'){
+    B.innerHTML=`<h3>${cur.e} ${cur.n} · ур. ${houseLv}/${HL.length-1}</h3><p>Дом даёт: ${housePerks(cur).join(' · ')}</p>`+
+      (nx?`<div class="hs"><span class="ic">${nx.e}</span><div><b>${nx.n}</b><span>${housePerks(nx).join(' · ')}</span></div></div><div class="need">${need(nx)}</div><button class="btn gold wide" id="houseUp" ${canPay(nx)?'':'disabled style="opacity:.5"'}>⬆ Улучшить дом</button>`:'<p>🏆 Дом прокачан до максимума!</p>')+
+      `<div class="sub">Все уровни</div>`+HL.slice(1).map((h,i)=>`<div class="row${i+1===houseLv?' me':''}"><span class="ic">${h.e}</span><div><b>${i+1}. ${h.n}</b><span>${housePerks(h).join(' · ')}</span></div>${i+1<houseLv?'<span class="own">✓</span>':''}</div>`).join('');
+    const b=$('houseUp');if(b)b.onclick=()=>{if(!canPay(nx))return;pay(nx);houseLv++;$('mHouse').classList.remove('show');sparkle(HOUSE.x,HOUSE.y-40,'🎉');sparkle(HOUSE.x,HOUSE.y,'✨');toast(`🏡 Новый дом: ${nx.n}!`);haptic('ok');addXp(15+houseLv*5);renderHud();save(true)};return}
+  if(houseTab==='tools'){
+    B.innerHTML=`<p>Инструменты хранятся в сарае рядом с домом. Чем лучше дом, тем выше можно прокачать (сейчас до ур. ${cur.tl}).</p>`+Object.entries(TOOLS).map(([k,T])=>{const l=tools[k],nl=T.lv[l+1];
+      let right='<span class="own">MAX</span>';if(nl){const lockH=HL.findIndex((h,i)=>i&&h.tl>=l+2);right=cur.tl<l+2?`<span class="own" style="color:#999">🏠 ур.${lockH}</span>`:`<button class="btn blue" data-tool="${k}" ${canPay(nl)?'':'disabled'}>${cost(nl).replace(/ \+ /g,'+')}</button>`}
+      return`<div class="row"><span class="ic">${T.e}</span><div><b>${T.n} · ур. ${l+1}</b><span>${T.lv[l].d}${nl?' → '+nl.d:''}</span></div>${right}</div>`}).join('')+`<p class="note">🎣 Удочки — во вкладке 📦 Склад → Удочки</p>`;
+    B.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{const k=b.dataset.tool,nl=TOOLS[k].lv[tools[k]+1];if(!nl||!canPay(nl))return;pay(nl);tools[k]++;if(k==='can'&&!prem.goldCan)water=wcap();
+      haptic('ok');sparkle(SHED.x,SHED.y,'✨');toast(`${TOOLS[k].e} ${TOOLS[k].n}: ур. ${tools[k]+1}!`);addXp(5);renderHud();renderHouse();save(true)});return}
+  if(!cur.kitchen){B.innerHTML=`<p>🍳 Кухня появится в доме уровня 3 (${HL[3].n}). Там из продуктов готовят блюда, которые стоят дороже сырья.</p>`;return}
+  B.innerHTML='<p>Готовь из продуктов со склада 📦 — блюда дороже, их можно продать или выставить на 🤝 рынок.</p>'+RECIPES.map(r=>{const g=GOODS[r.id],ok=Object.entries(r.need).every(([k,n])=>(inv[k]||0)>=n),raw=Object.entries(r.need).reduce((s,[k,n])=>s+GOODS[k].p*n,0);
+    return`<div class="row"><span class="ic">${g.e}</span><div><b>${g.n} · ${g.p} 🪙</b><span>${Object.entries(r.need).map(([k,n])=>`<span style="${(inv[k]||0)>=n?'':'color:#c0392b'}">${GOODS[k].e}${inv[k]||0}/${n}</span>`).join(' ')} · сырьё ${raw} 🪙</span></div><button class="btn gold" data-cook="${r.id}" ${ok?'':'disabled'}>Готовить</button></div>`}).join('');
+  B.querySelectorAll('[data-cook]').forEach(b=>b.onclick=()=>{const r=RECIPES.find(x=>x.id===b.dataset.cook);if(!Object.entries(r.need).every(([k,n])=>(inv[k]||0)>=n))return;
+    for(const[k,n]of Object.entries(r.need))addInv(k,-n);addInv(r.id);haptic('ok');toast(`${GOODS[r.id].e} ${GOODS[r.id].n} готов! → 📦`);addXp(6);renderHud();renderHouse();save(true)})}
+function houseRent(){const h=HL[houseLv];if(!h.rent)return;const day=new Date().toDateString();if(prem.rent===day)return;prem.rent=day;coins+=h.rent;toast(`🏰 Рента замка: +${h.rent} 🪙`);renderHud();save()}
+setTimeout(houseRent,4000);
 $('enBtn').onclick=()=>$('mEnergy').classList.add('show');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function openLot(L){let h;

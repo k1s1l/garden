@@ -70,6 +70,8 @@ export const MARKET_ITEMS = {
   fluff: '☁️ Кроличий пух', wool: '🧶 Шерсть', cheese: '🧀 Козий сыр', milk: '🥛 Молоко', karas: '🐟 Карась', shrimp: '🦐 Креветка',
   ersh: '🐡 Ёрш', carp: '🎏 Карп', turtle: '🐢 Черепаха', goldfish: '🐠 Золотая рыбка', boot: '🥾 Старый сапог', trout: '🐟 Форель',
   crab: '🦀 Рак', pike: '🦈 Щука', ring: '💍 Кольцо со дна',
+  omelet: '🍳 Омлет', fishpie: '🥧 Рыбный пирог', sweater: '🧥 Свитер', pillow: '🛏️ Пуховая подушка', pasta: '🍝 Паста с трюфелем',
+  uha: '🍲 Уха', cheesecake: '🍰 Сырник-торт',
 };
 const MAX_OPEN = 6, FEE = 0.05;
 const payout = price => Math.floor(price * (1 - FEE));
