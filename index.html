@@ -791,7 +791,7 @@ const WX={
   rainbow:{e:'🌈',n:'Радуга',s:'Рост +50% и двойной опыт!',d:'Урожай растёт на 50% быстрее и даёт двойной опыт!',g:1.5}};
 const WX_SLOT=12*60e3;
 function wxRaw(slot,winter){const r=hashStr('wx'+slot)%100;
-  if(r<4)return'rainbow';if(r<8)return'storm';if(winter){if(r<28)return'snow';if(r<36)return'rain'}else if(r<20)return'rain';return'sun'}
+  if(r<3)return'rainbow';if(r<5)return'storm';if(winter){if(r<25)return'snow';if(r<29)return'rain'}else if(r<11)return'rain';return'sun'}
 // rain never comes twice in a row: after a wet slot the sky clears
 function wxAt(t_){const slot=Math.floor(t_/WX_SLOT),m=new Date(t_).getMonth(),winter=m===11||m<2,w=wxRaw(slot,winter),wet=x=>x==='rain'||x==='storm';
   return wet(w)&&wet(wxRaw(slot-1,winter))?'sun':w}
