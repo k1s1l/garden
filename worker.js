@@ -42,6 +42,7 @@ export const CATALOG = {
   ani_goat:     { title: 'Коза',                  desc: 'Козий сыр по 170 монет, размножается', price: 20 },
   rod_carbon:   { title: 'Карбоновая удочка',     desc: 'Клюёт быстрее, редкая рыба в 2.5 раза чаще', price: 25 },
   rod_gold:     { title: 'Золотая удочка',        desc: 'Клюёт вдвое быстрее, редкая рыба в 4 раза чаще', price: 60 },
+  streak:       { title: 'Спасти серию подарков', desc: 'Пропущенный день не обнулит серию ежедневных подарков', price: 5 },
   vip:          { title: 'VIP-фермер на 30 дней', desc: 'Энергия 50 и вдвое быстрее, корзина +4, корона в рейтинге, ежедневный подарок', price: 150 },
 };
 
@@ -165,6 +166,83 @@ export class Stats {
     this.sql.exec('CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, name TEXT, username TEXT, lang TEXT, first INTEGER, last INTEGER, opens INTEGER DEFAULT 0, starts INTEGER DEFAULT 0, ref TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS visits(day TEXT, uid TEXT, PRIMARY KEY(day, uid))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS payments(charge TEXT PRIMARY KEY, uid TEXT, item TEXT, stars INTEGER, at INTEGER, refunded INTEGER DEFAULT 0)');
+    // social: public farm snapshots for the leaderboard and visits, friends, likes, referrals
+    this.sql.exec('CREATE TABLE IF NOT EXISTS farms(id TEXT PRIMARY KEY, name TEXT, beauty INTEGER, level INTEGER, snap TEXT, updated INTEGER, likes INTEGER DEFAULT 0, likes_seen INTEGER DEFAULT 0)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS friends(a TEXT, b TEXT, at INTEGER, PRIMARY KEY(a, b))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS likes(day TEXT, src TEXT, dst TEXT, PRIMARY KEY(day, src, dst))');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS refs(uid TEXT PRIMARY KEY, referrer TEXT, at INTEGER, gift_new INTEGER DEFAULT 0, paid_ref INTEGER DEFAULT 0)');
+  }
+  befriend(a, b) {
+    if (!a || !b || a === b) return;
+    const now = Date.now();
+    this.sql.exec('INSERT OR IGNORE INTO friends(a, b, at) VALUES(?,?,?)', a, b, now);
+    this.sql.exec('INSERT OR IGNORE INTO friends(a, b, at) VALUES(?,?,?)', b, a, now);
+  }
+  social(b) {
+    const me = String(b.user.id), name = String(b.user.first_name || b.user.username || 'Фермер').slice(0, 32);
+    if (b.op === 's_sync') {
+      const beauty = Math.max(0, Math.min(1e6, b.beauty | 0)), level = Math.max(1, Math.min(999, b.level | 0));
+      const snap = typeof b.snap === 'string' && b.snap.length <= 20000 ? b.snap : null;
+      this.sql.exec(`INSERT INTO farms(id, name, beauty, level, snap, updated) VALUES(?,?,?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET name=excluded.name, beauty=excluded.beauty, level=excluded.level, snap=COALESCE(excluded.snap, farms.snap), updated=excluded.updated`,
+        me, name, beauty, level, snap, Date.now());
+      // a referral counts only if the first time we ever saw this user they came by a friend's link
+      const u = this.one('SELECT ref FROM users WHERE id=?', me), m = /^ref_(\d+)$/.exec(u.ref || '');
+      if (m && m[1] !== me && this.one('SELECT id FROM users WHERE id=?', m[1]).id) {
+        this.sql.exec('INSERT OR IGNORE INTO refs(uid, referrer, at) VALUES(?,?,?)', me, m[1], Date.now());
+        this.befriend(me, m[1]);
+      }
+      const out = { ok: true, newbieGift: false, refRewards: 0, newLikes: 0 };
+      const mine = this.one('SELECT * FROM refs WHERE uid=?', me);
+      if (mine.uid && !mine.gift_new) {
+        this.sql.exec('UPDATE refs SET gift_new=1 WHERE uid=?', me);
+        out.newbieGift = true; out.inviter = this.one('SELECT name FROM users WHERE id=?', mine.referrer).name || 'друг';
+      }
+      // the inviter is rewarded once the friend has really played (level 3+)
+      const ready = this.rows('SELECT r.uid FROM refs r JOIN farms f ON f.id=r.uid WHERE r.referrer=? AND r.paid_ref=0 AND f.level>=3', me);
+      for (const x of ready) this.sql.exec('UPDATE refs SET paid_ref=1 WHERE uid=?', x.uid);
+      out.refRewards = ready.length;
+      const f = this.one('SELECT likes, likes_seen FROM farms WHERE id=?', me);
+      out.newLikes = Math.max(0, (f.likes || 0) - (f.likes_seen || 0));
+      if (out.newLikes) this.sql.exec('UPDATE farms SET likes_seen=likes WHERE id=?', me);
+      return out;
+    }
+    if (b.op === 's_top') {
+      const cols = 'f.id, f.name, f.beauty, f.level, f.likes';
+      const rows = b.scope === 'friends'
+        ? this.rows(`SELECT ${cols} FROM farms f WHERE f.id=? OR f.id IN (SELECT b FROM friends WHERE a=?) ORDER BY f.beauty DESC LIMIT 100`, me, me)
+        : this.rows(`SELECT ${cols} FROM farms f WHERE f.updated>? ORDER BY f.beauty DESC LIMIT 50`, Date.now() - 30 * DAY);
+      const my = this.one('SELECT beauty FROM farms WHERE id=?', me);
+      const rank = my.beauty == null ? null : 1 + (this.one('SELECT COUNT(*) n FROM farms WHERE beauty>? AND updated>?', my.beauty, Date.now() - 30 * DAY).n || 0);
+      const today = dayOf(Date.now()), liked = new Set(this.rows('SELECT dst FROM likes WHERE day=? AND src=?', today, me).map(x => x.dst));
+      return { rows: rows.map(x => ({ ...x, me: x.id === me, liked: liked.has(x.id) })), rank, total: this.one('SELECT COUNT(*) n FROM farms WHERE updated>?', Date.now() - 30 * DAY).n || 0 };
+    }
+    if (b.op === 's_farm') {
+      const id = String(b.id || '');
+      const f = this.one('SELECT id, name, beauty, level, likes, snap FROM farms WHERE id=?', id);
+      if (!f.id) throw new Error('Ферма не найдена');
+      if (b.add) this.befriend(me, id);
+      f.liked = !!this.one('SELECT dst FROM likes WHERE day=? AND src=? AND dst=?', dayOf(Date.now()), me, id).dst;
+      return f;
+    }
+    if (b.op === 's_like') {
+      const id = String(b.id || ''), today = dayOf(Date.now());
+      if (id === me) throw new Error('Себе лайк нельзя 🙂');
+      if (!this.one('SELECT id FROM farms WHERE id=?', id).id) throw new Error('Ферма не найдена');
+      if (this.one('SELECT dst FROM likes WHERE day=? AND src=? AND dst=?', today, me, id).dst) return { ok: true, fresh: false };
+      const n = this.one('SELECT COUNT(*) n FROM likes WHERE day=? AND src=?', today, me).n || 0;
+      this.sql.exec('INSERT INTO likes(day, src, dst) VALUES(?,?,?)', today, me, id);
+      this.sql.exec('UPDATE farms SET likes=likes+1 WHERE id=?', id);
+      return { ok: true, fresh: true, rewarded: n < 10 };
+    }
+    if (b.op === 's_friends') {
+      return {
+        friends: this.rows(`SELECT f.id, f.name, f.beauty, f.level, (SELECT 1 FROM refs r WHERE r.uid=f.id AND r.referrer=?) invited
+          FROM farms f WHERE f.id IN (SELECT b FROM friends WHERE a=?) ORDER BY f.beauty DESC LIMIT 100`, me, me),
+        invited: this.one('SELECT COUNT(*) n FROM refs WHERE referrer=?', me).n || 0,
+      };
+    }
+    throw new Error('Неизвестная операция');
   }
   async fetch(request) {
     let b; try { b = await request.json(); } catch { return json({ error: 'bad request' }, 400); }
@@ -182,6 +260,7 @@ export class Stats {
     this.sql.exec('INSERT OR IGNORE INTO visits(day, uid) VALUES(?, ?)', dayOf(now), id);
   }
   async op(b) {
+    if (typeof b.op === 'string' && b.op.startsWith('s_')) return this.social(b);
     if (b.op === 'open' || b.op === 'start') { this.touch(b.user, b.op, b.ref); return { ok: true }; }
     if (b.op === 'pay') {
       this.touch(b.user, 'pay');
@@ -380,6 +459,19 @@ export default {
       if (!['list', 'get', 'post', 'buy', 'cancel', 'claim'].includes(op)) return json({ error: 'Неизвестная операция' }, 400);
       const stub = env.MARKET.get(env.MARKET.idFromName('global'));
       return stub.fetch('https://market/op', { method: 'POST', body: JSON.stringify({ op, id, item, qty, price, user: { id: user.id, name: user.first_name || user.username || 'Фермер' } }) });
+    }
+
+    if (url.pathname === '/api/social' && request.method === 'POST') {
+      if (!env.BOT_TOKEN || !env.STATS) return json({ error: 'Рейтинг ещё не подключён' }, 503);
+      let body; try { body = await request.json(); } catch { return json({ error: 'bad request' }, 400); }
+      const user = await checkInitData(body.initData, env.BOT_TOKEN);
+      if (!user) return json({ error: 'Открой игру через Telegram' }, 401);
+      const ops = { sync: 's_sync', top: 's_top', farm: 's_farm', like: 's_like', friends: 's_friends' };
+      if (!ops[body.op]) return json({ error: 'Неизвестная операция' }, 400);
+      const st = statsStub(env);
+      const r = await st.fetch('https://stats/op', { method: 'POST', body: JSON.stringify({ ...body, initData: undefined, op: ops[body.op],
+        user: { id: user.id, first_name: user.first_name, username: user.username } }) });
+      return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json' } });
     }
 
     if (url.pathname === '/tg-status') {
