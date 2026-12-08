@@ -45,6 +45,7 @@
   .it i{display:block;font-style:normal;font-size:10px;color:#8a5cff;font-weight:800}
   .hint{text-align:center;font-size:12px;color:#666;padding-top:6px}
   .toast{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:#222e;color:#fff;padding:9px 14px;border-radius:14px;font-size:13px;font-weight:700;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap;z-index:5}
+  .toast.long{white-space:normal;width:86%;text-align:center}
   .toast.show{opacity:1}
   .res{position:absolute;top:46px;left:10px;display:flex;gap:5px;pointer-events:none}
   .res .chip{font-size:13px;padding:4px 9px}
@@ -133,7 +134,7 @@
     <div class="chip">🪙 <span id="coins">0</span></div>
     <div class="chip st" id="starBtn">🛒⭐</div>
   </div>
-  <div class="res"><div class="chip">🪵 <span id="wood">0</span></div><div class="chip">🪨 <span id="stone">0</span></div><div class="chip en" id="enBtn">⚡ <span id="energy">30</span></div><div class="chip st" id="barnBtn">📦 <span id="invN">0</span></div><div class="chip dl" id="dailyBtn">📋<b id="dailyBadge"></b></div></div>
+  <div class="res"><div class="chip">🪵 <span id="wood">0</span></div><div class="chip">🪨 <span id="stone">0</span></div><div class="chip en" id="enBtn">⚡ <span id="energy">30</span></div><div class="chip st" id="barnBtn">📦 <span id="invN">0</span></div><div class="chip dl" id="dailyBtn">📋<b id="dailyBadge"></b></div><div class="chip" id="wxBtn">☀️</div></div>
   <button class="rush" id="rush">⏩ Вырастить всё · ⭐ 3</button>
   <div id="farmUi">
     <div class="can" id="canBox">🪣 <div class="drops" id="drops"></div></div>
@@ -438,7 +439,7 @@ const plotCost=()=>({c:plotPrice(),w:3});
 const cap=()=>HL[houseLv].cap+(isVip()?4:0);
 function capPets(a){const c={};return a.filter(p=>(c[p.e]=(c[p.e]||0)+1)<=PET_CAP)}
 function beauty(){return vilBeauty()+decor.reduce((s,d)=>s+D(d.id).b,0)+plots.reduce((s,p)=>s+(p.own?1+LV[p.lv].b:0),0)+pigs.length*2+herd.reduce((s,a)=>s+(KINDS[a.k].b||2),0)+land.length*5+HL[houseLv].b+pets.reduce((s,p)=>s+p.b,0)}
-function toast(s){const e=$('toast');e.textContent=s;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),1900)}
+function toast(s){const e=$('toast');e.textContent=s;e.classList.toggle('long',s.length>46);e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),s.length>46?4200:1900)}
 function pop(x,y,s){pops.push({x,y,s,life:1.3,vy:-40})}
 function sparkle(x,y,ch='✨'){for(let i=0;i<10;i++)pops.push({x:x+rnd(-30,30),y:y+rnd(-30,20),s:ch,small:1,life:rnd(.5,1),vy:rnd(-60,-20)})}
 function addXp(n){n=Math.round(n*vilPerk('xp'));xp+=n;while(xp>=xpNeed()){xp-=xpNeed();level++;haptic('ok');sparkle(P.x,P.y-20,'🎉');const u=SEEDS.filter(s=>s.lv===level).map(s=>s.e).join(' ');toast(`🎉 Уровень ${level}!`+(u?` Новые семена: ${u}`:''));renderBar()}renderHud()}
@@ -703,7 +704,7 @@ function doAction(){
     if(!p.own){pay(plotCost());p.own=true;sparkle(p.x,p.y);pop(p.x,p.y-40,'Новая грядка!')}
     else if(p.bug){p.bug=false;pop(p.x,p.y-20,'🐛💨');coins+=3;toast('🐛 Жук прогнан! +3 🪙')}
     else if(!p.s){const s=SEEDS[sel];coins-=s.c;useSeed(s);Object.assign(p,{s,st:0,g:0,wet:p.lv>=3});qev('plant');pop(p.x,p.y-20,'🌱');P.hold='🌱'}
-    else if(p.st>=3){const yld=p.lv+(Math.random()<SHOVEL[tools.shovel]?1:0);for(let i=0;i<yld&&basket.length<cap();i++)basket.push({e:p.s.e,p:p.s.p,type:'veg'});pop(p.x,p.y-26,p.s.e+(yld>1?' ×'+yld:''));P.hold=p.s.e;Object.assign(p,{s:null,st:0,wet:false});qev('harvest',yld);addXp(2+p.lv)}
+    else if(p.st>=3){const yld=p.lv+(Math.random()<SHOVEL[tools.shovel]?1:0);const fr=wx==='snow';for(let i=0;i<yld&&basket.length<cap();i++)basket.push({e:p.s.e,p:fr?Math.round(p.s.p*1.3):p.s.p,type:'veg'});pop(p.x,p.y-26,p.s.e+(yld>1?' ×'+yld:'')+(fr?' ❄️+30%':''));P.hold=p.s.e;Object.assign(p,{s:null,st:0,wet:false});qev('harvest',yld);addXp((2+p.lv)*(wx==='rainbow'?2:1))}
     else if(!p.wet){if(!prem.goldCan)water--;p.wet=true;qev('water');P.hold='💧';for(let i=0;i<6;i++)pops.push({x:p.x+rnd(-20,20),y:p.y-10,drop:1,life:.6,vy:rnd(20,60)})}}
   renderHud();
 }
@@ -781,8 +782,40 @@ function bot(){
 // ---------- loop ----------
 let last=performance.now();
 function frame(now){const dt=Math.max(0,Math.min(.033,(now-last)/1000));last=now;try{update(dt);draw()}catch(e){console.error(e)}requestAnimationFrame(frame)}
+// ---------- 🌦️ weather: the same for every player, changes every 12 minutes ----------
+const WX={
+  sun:{e:'☀️',n:'Солнечно',s:'Не забывай поливать 💧',d:'Обычная погода. Не забывай поливать грядки 💧',g:1},
+  rain:{e:'🌧️',n:'Дождь',s:'Грядки поливаются сами 💧',d:'Грядки поливаются сами, лейка наполняется, урожай растёт на 20% быстрее',g:1.2},
+  storm:{e:'⛈️',n:'Гроза',s:'Всё растёт быстрее, но берегись жуков 🐛',d:'Всё поливается и растёт на 40% быстрее, но жуки лезут на грядки втрое чаще 🐛',g:1.4},
+  snow:{e:'❄️',n:'Снегопад',s:'Урожай дороже на 30%, собирай ❄️',d:'Урожай растёт на 30% медленнее, зато он сладкий от мороза: +30% цены. Собирай снежинки ❄️ на земле!',g:.7},
+  rainbow:{e:'🌈',n:'Радуга',s:'Рост +50% и двойной опыт!',d:'Урожай растёт на 50% быстрее и даёт двойной опыт!',g:1.5}};
+const WX_SLOT=12*60e3;
+function wxAt(t_){const slot=Math.floor(t_/WX_SLOT),m=new Date(t_).getMonth(),winter=m===11||m<2,r=hashStr('wx'+slot)%100;
+  if(r<5)return'rainbow';if(r<13)return'storm';if(r<38)return winter?'snow':'rain';if(r<55&&winter)return'rain';return'sun'}
+let wx=wxAt(Date.now()),wxFlash=0,snowF=[],wxSeen='';
+const wxLeft=()=>WX_SLOT-Date.now()%WX_SLOT;
+function wxInfo(){const w=WX[wx],nx=WX[wxAt(Date.now()+wxLeft()+1000)];toast(`${w.e} ${w.n}: ${w.d} · дальше ${nx.e} через ${Math.ceil(wxLeft()/60e3)} мин`)}
+function updateWeather(dt){const nw=wxAt(Date.now());if(nw!==wx){wx=nw;if(!DEMO&&!visiting)toast(`${WX[wx].e} ${WX[wx].n}! ${WX[wx].s}`);if(wx!=='snow')snowF=[]}
+  $('wxBtn').textContent=WX[wx].e;
+  if(visiting||DEMO)return;
+  if(wx==='rain'||wx==='storm'){for(const p of plots)if(p.own&&p.s&&p.st<3)p.wet=true;if(!prem.goldCan&&water<wcap()&&Math.random()<dt/3){water++;renderHud()}}
+  if(wx==='storm'){if(Math.random()<dt/9)wxFlash=.35;if(scene==='farm'&&Math.random()<dt/9){const c=plots.filter(p=>p.own&&p.s&&!p.bug);if(c.length)c[Math.floor(Math.random()*c.length)].bug=true}}
+  wxFlash=Math.max(0,wxFlash-dt);
+  if(wx==='snow'&&scene==='farm'){if(snowF.length<6&&Math.random()<dt/5){const x=rnd(140,WW-140),y=rnd(170,1000);if(!solid(x,y))snowF.push({x,y,ph:Math.random()*6})}
+    for(let i=snowF.length-1;i>=0;i--){const o=snowF[i];if(Math.hypot(o.x-P.x,o.y-(P.y+8))<30){snowF.splice(i,1);if(seasonOn()){ssnAdd(2);pop(o.x,o.y-20,'+2 ❄️')}else{coins+=5;pop(o.x,o.y-20,'+5 🪙')}haptic();renderHud()}}}}
+function drawWeatherGround(){if(wx==='snow'){ctx.fillStyle='#ffffff38';ctx.fillRect(-200,-200,WW+400,WH+400)}
+  if(wx==='rain'||wx==='storm'){ctx.fillStyle='#2a4a6a1a';ctx.fillRect(-200,-200,WW+400,WH+400)}}
+function drawSnowPickups(){for(const o of snowF){const b=Math.sin(t*3+o.ph)*3,g=ctx.createRadialGradient(o.x,o.y,2,o.x,o.y,22);g.addColorStop(0,'#dff4ff99');g.addColorStop(1,'#dff4ff00');ctx.fillStyle=g;ctx.beginPath();ctx.arc(o.x,o.y,22,0,7);ctx.fill();E('❄️',o.x,o.y-4+b,22)}}
+function drawWeatherSky(){
+  if(wx==='rain'||wx==='storm'){const n=wx==='storm'?110:70;ctx.fillStyle=wx==='storm'?'#0a183055':'#1a305025';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#eaf5ffd0';ctx.lineWidth=1.8;ctx.beginPath();
+    for(let i=0;i<n;i++){const sp=650+(i%5)*60,x=((i*53.37)%W+t*90)%(W+40)-20,y=((i*97.13)%H+t*sp)%(H+40)-20;ctx.moveTo(x,y);ctx.lineTo(x-4,y+15)}ctx.stroke();
+    if(wxFlash>0){ctx.fillStyle=`rgba(255,255,255,${wxFlash*1.6})`;ctx.fillRect(0,0,W,H)}}
+  else if(wx==='snow'){ctx.fillStyle='#dfeaff22';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';for(let i=0;i<80;i++){const sp=35+(i%4)*15,x=((i*37.31)%W+Math.sin(t*.8+i)*18+W)%W,y=((i*61.73)%H+t*sp)%(H+10)-5;ctx.globalAlpha=.6+(i%3)*.15;ctx.beginPath();ctx.arc(x,y,2.2+(i%3)*1.1,0,7);ctx.fill()}ctx.globalAlpha=1}
+  else if(wx==='rainbow'){ctx.save();ctx.globalAlpha=.32;ctx.lineWidth=9;['#ff3b30','#ff9500','#ffcc00','#34c759','#32ade6','#5856d6','#af52de'].forEach((c,i)=>{ctx.strokeStyle=c;ctx.beginPath();ctx.arc(W*.5,H*.62,W*.75-i*9,Math.PI*1.05,Math.PI*1.95);ctx.stroke()});ctx.restore()}}
+$('wxBtn').onclick=wxInfo;
+
 function update(dt){
-  t+=dt;wait=Math.max(0,wait-dt);P.busy=Math.max(0,P.busy-dt);
+  t+=dt;updateWeather(dt);wait=Math.max(0,wait-dt);P.busy=Math.max(0,P.busy-dt);
   const d=dir();P.moving=!!(d.x||d.y);
   if(P.moving){const MW=scene==='forest'?FW:scene==='village'?VW:WW,MH=scene==='forest'?FH:scene==='village'?VH:WH;const sp=keys.shift?230:150,nx=Math.max(50,Math.min(MW-50,P.x+d.x*sp*dt)),ny=Math.max(scene==='forest'?70:120,Math.min(MH-60,P.y+d.y*sp*dt));
     if(!solid(nx,ny)){P.x=nx;P.y=ny}else if(!solid(nx,P.y))P.x=nx;else if(!solid(P.x,ny))P.y=ny;
@@ -791,7 +824,7 @@ function update(dt){
   const bug=scene==='farm'&&plots.find(p=>p.bug);const tg=bug?{x:bug.x+30,y:bug.y+10}:{x:P.x-30*P.face,y:P.y+20};
   const ddx=tg.x-dog.x,ddy=tg.y-dog.y,dd=Math.hypot(ddx,ddy);if(dd>24){dog.x+=ddx/dd*Math.min(dd*2.2,170)*dt;dog.y+=ddy/dd*Math.min(dd*2.2,170)*dt;dog.walk+=dt*14;dog.face=Math.sign(ddx)||dog.face}
   // crops & trees
-  const GM=(fertOn()?2:1)*vilPerk('grow');
+  const GM=(fertOn()?2:1)*vilPerk('grow')*(visiting?1:WX[wx].g);
   for(const p of plots){if(p.own&&p.s&&p.wet&&p.st<3){p.g+=dt*LV[p.lv].sp*GM/p.s.t;if(p.g>=1){p.g=0;p.st++;p.wet=p.lv>=3&&p.st<3;if(p.st>=3)pop(p.x,p.y-30,'✨')}}}
   for(const dc of decor){const it=D(dc.id);if(it.fruit&&dc.g<1){dc.g=Math.min(1,dc.g+dt*GM/it.ft);if(dc.g>=1)sparkle(dc.x,dc.y-50)}}
   // pigs
@@ -844,7 +877,7 @@ function draw(){
   for(const p of patches){const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r);g.addColorStop(0,'#9bd96f55');g.addColorStop(1,'#9bd96f00');ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()}
   for(const g of tufts){ctx.fillStyle=g.k<.5?'#62a845':'#93d46a';ctx.beginPath();ctx.moveTo(g.x,g.y+7);ctx.lineTo(g.x+2,g.y);ctx.lineTo(g.x+4,g.y+7);ctx.moveTo(g.x+4,g.y+7);ctx.lineTo(g.x+7,g.y+1);ctx.lineTo(g.x+8,g.y+7);ctx.fill()}
   for(const f of flowers){circ(f.x,f.y,2.6,f.c);circ(f.x,f.y,1,'#ffcf3a')}
-  drawPaths();
+  drawPaths();drawWeatherGround();
   // fence top
   ctx.fillStyle='#b07a43';for(let x=60;x<WW-60;x+=34){if(Math.abs(x-GATE.x)>40){rr(x,96,8,26,3);ctx.fillStyle='#c99260';ctx.fillRect(x+1,97,2,22);ctx.fillStyle='#b07a43'}}ctx.fillRect(60,104,WW-120,5);ctx.fillRect(60,114,WW-120,4);
   drawPond();drawPen();drawPasture();
@@ -862,7 +895,7 @@ function draw(){
   L.push({y:VGATE.y,f:drawVillageGate},{y:HOUSE.y+40,f:drawHouse},{y:SHED.y+30,f:drawShedB},{y:WELL.y+20,f:drawWell},{y:STALL.y+20,f:drawStall},{y:SEEDSHOP.y+20,f:drawSeedShop},{y:GATE.y+20,f:drawGate},{y:TROUGH.y,f:drawTrough},{y:MAIL.y+10,f:()=>{shadow(MAIL.x,MAIL.y+16,10,4);ctx.fillStyle='#7a5a3a';ctx.fillRect(MAIL.x-2,MAIL.y-4,4,20);E('📫',MAIL.x,MAIL.y-14,30)}});
   L.push({y:dog.y,f:drawDog},{y:P.y,f:drawPlayer});
   L.sort((a,b)=>a.y-b.y).forEach(o=>o.f());
-  if(fishing)drawFishing();
+  if(fishing)drawFishing();drawSnowPickups();
   for(const f of flies)E('🦋',f.x,f.y+Math.sin(t*8+f.a)*3,16);
   }
   if(!build){const n=near();if(n){ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.setLineDash([8,6]);ctx.lineDashOffset=-t*20;ctx.beginPath();
@@ -875,7 +908,8 @@ function draw(){
   ctx.restore();
   if(scene==='forest')drawForestLight();else{
   // soft sunlight
-  const sl=ctx.createRadialGradient(W*0.2,-40,10,W*0.2,-40,H*0.9);sl.addColorStop(0,'#fff6c833');sl.addColorStop(1,'#fff6c800');ctx.fillStyle=sl;ctx.fillRect(0,0,W,H);}
+  if(wx==='sun'||wx==='rainbow'){const sl=ctx.createRadialGradient(W*0.2,-40,10,W*0.2,-40,H*0.9);sl.addColorStop(0,'#fff6c833');sl.addColorStop(1,'#fff6c800');ctx.fillStyle=sl;ctx.fillRect(0,0,W,H)}}
+  drawWeatherSky();
   if(joy.on&&!DEMO&&!build){ctx.strokeStyle='#fff8';ctx.lineWidth=3;ctx.beginPath();ctx.arc(joy.sx,joy.sy,42,0,7);ctx.stroke();
     const jx=joy.x-joy.sx,jy=joy.y-joy.sy,l=Math.min(42,Math.hypot(jx,jy)),a=Math.atan2(jy,jx);circ(joy.sx+Math.cos(a)*l,joy.sy+Math.sin(a)*l,18,'#fffa')}
 }
