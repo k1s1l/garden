@@ -309,6 +309,12 @@ async function handleUpdate(update, env, origin) {
 
 export default {
   async fetch(request, env) {
+    // Tolerate a mistyped secret name (BOT-TOKEN, bot_token, " BOT_TOKEN", TOKEN) and stray spaces in the value.
+    if (!env.BOT_TOKEN || /\s/.test(env.BOT_TOKEN)) {
+      const k = Object.keys(env).find(k => /^\s*(bot[\s_-]*)?token\s*:?\s*$/i.test(k) && typeof env[k] === 'string');
+      const v = k && String(env[k]).trim().replace(/^bot/i, '');
+      if (v && /^\d+:[\w-]{20,}$/.test(v)) env = { ...env, BOT_TOKEN: v };
+    }
     const url = new URL(request.url);
     const origin = url.origin;
 
@@ -377,7 +383,7 @@ export default {
     }
 
     if (url.pathname === '/tg-status') {
-      if (!env.BOT_TOKEN) return json({ error: 'BOT_TOKEN не задан' }, 500);
+      if (!env.BOT_TOKEN) return json({ error: 'BOT_TOKEN не задан', variable_names_worker_sees: Object.keys(env).filter(k => typeof env[k] === 'string') }, 500);
       const info = await tg(env, 'getWebhookInfo', {});
       const me = await tg(env, 'getMe', {});
       const r = info.result || {};
