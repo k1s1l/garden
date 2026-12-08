@@ -257,11 +257,11 @@ const KINDS={
 const GOODS={
   truffle:{e:'🟤',n:'Трюфель',p:90},egg:{e:'🥚',n:'Яйцо',p:30},gegg:{e:'🌟',n:'Золотое яйцо',p:220},feather:{e:'🪶',n:'Перо павлина',p:160},
   fluff:{e:'☁️',n:'Кроличий пух',p:45},wool:{e:'🧶',n:'Шерсть',p:80},cheese:{e:'🧀',n:'Козий сыр',p:170},milk:{e:'🥛',n:'Молоко',p:110},
-  karas:{e:'🐟',n:'Карась',p:25},shrimp:{e:'🦐',n:'Креветка',p:40},ersh:{e:'🐡',n:'Ёрш',p:70},carp:{e:'🎏',n:'Карп',p:60},
-  turtle:{e:'🐢',n:'Черепаха',p:180},goldfish:{e:'🐠',n:'Золотая рыбка',p:320},boot:{e:'🥾',n:'Старый сапог',p:3},
+  karas:{e:'🐟',n:'Карась',p:12},shrimp:{e:'🦐',n:'Креветка',p:20},ersh:{e:'🐡',n:'Ёрш',p:35},carp:{e:'🎏',n:'Карп',p:30},
+  turtle:{e:'🐢',n:'Черепаха',p:120},goldfish:{e:'🐠',n:'Золотая рыбка',p:250},boot:{e:'🥾',n:'Старый сапог',p:3},
   omelet:{e:'🍳',n:'Омлет',p:200},fishpie:{e:'🥧',n:'Рыбный пирог',p:130},sweater:{e:'🧥',n:'Свитер',p:340},pillow:{e:'🛏️',n:'Пуховая подушка',p:260},
   pasta:{e:'🍝',n:'Паста с трюфелем',p:380},uha:{e:'🍲',n:'Уха',p:400},cheesecake:{e:'🍰',n:'Сырник-торт',p:380},
-  trout:{e:'🐟',n:'Форель',p:70},crab:{e:'🦀',n:'Рак',p:55},pike:{e:'🦈',n:'Щука',p:140},ring:{e:'💍',n:'Кольцо со дна',p:260}};
+  trout:{e:'🐟',n:'Форель',p:35},crab:{e:'🦀',n:'Рак',p:28},pike:{e:'🦈',n:'Щука',p:90},ring:{e:'💍',n:'Кольцо со дна',p:200}};
 const TI=k=>k==='wood'?{e:'🪵',n:'Брёвна',p:6}:k==='stone'?{e:'🪨',n:'Камень',p:10}:GOODS[k];
 const FISH={pond:[['karas',40],['shrimp',18],['carp',14],['ersh',12],['boot',8],['turtle',2,1],['goldfish',1,1]],
   forest:[['trout',30],['crab',20],['pike',8,1],['boot',6],['ring',2,1],['goldfish',1.5,1]]};
@@ -269,6 +269,9 @@ const RODS=[{n:'Простая удочка',e:'🎣',win:.8,luck:1,fast:1,d:'Е
   {n:'Бамбуковая удочка',e:'🎋',c:400,w:5,win:1,luck:1.6,fast:.85,d:'Окно подсечки шире, редкая рыба ×1.6'},
   {n:'Карбоновая удочка',e:'🎣',st:25,win:1.2,luck:2.5,fast:.7,d:'Клюёт быстрее, редкая рыба ×2.5'},
   {n:'Золотая удочка',e:'✨',st:60,win:1.4,luck:4,fast:.5,d:'Клюёт вдвое быстрее, редкая рыба ×4'}];
+const FISH_MAX=8,FISH_REGEN=60; // рыбы в водоёме и секунд на одну новую
+function fishLeft(w){const S=prem.fishStock||(prem.fishStock={});const o=S[w]||(S[w]={n:FISH_MAX,at:Date.now()});
+  const add=Math.floor((Date.now()-o.at)/1000/FISH_REGEN);if(add>0){o.n=Math.min(FISH_MAX,o.n+add);o.at=o.n>=FISH_MAX?Date.now():o.at+add*FISH_REGEN*1000}return o}
 const SAVE='gryadka_v5';
 const PX=230,PY=430,PS=78;
 const PEN={x:60,y:800,w:250,h:240};
@@ -601,12 +604,12 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 cv.tabIndex=0;cv.style.outline='none';cv.addEventListener('pointerdown',()=>cv.focus());try{window.focus();cv.focus()}catch(e){}
 if(!DEMO&&matchMedia('(pointer:fine)').matches){const h=document.createElement('div');h.className='keys';
   h.innerHTML='<b>WASD</b> ходить · <b>Shift</b> бег · <b>E</b>/<b>Пробел</b> действие<br><b>1–0</b> семена · <b>B</b> стройка · <b>F</b> рейтинг · <b>Esc</b> закрыть';$('app').appendChild(h)}
-function clampCam(){const MW=scene==='forest'?FW:WW,MH=scene==='forest'?FH:WH;cam.x=Math.max(0,Math.min(MW-W,cam.x));cam.y=Math.max(scene==='forest'?0:-90,Math.min(MH-H+(build?170:0),cam.y));if(W>MW)cam.x=(MW-W)/2}
+function clampCam(){const MW=scene==='forest'?FW:WW,MH=scene==='forest'?FH:WH;cam.x=Math.max(0,Math.min(MW-W,cam.x));cam.y=Math.max(scene==='forest'?0:(window.__camMin??-90),Math.min(MH-H+(build?170:0),cam.y));if(W>MW)cam.x=(MW-W)/2}
 function solid(x,y){if(scene==='forest')return forestSolid(x,y);const hw=[0,85,105,115,119,123][houseLv];
   return(Math.abs(x-HOUSE.x)<hw&&y>HOUSE.y-60&&y<HOUSE.y+(houseLv>1?62:50))||((x-POND.x)**2/100**2+(y-POND.y)**2/45**2<1)}
 function dir(){
   if(build)return{x:0,y:0};
-  if(DEMO)return bot();
+  if(DEMO||window.__auto)return bot();
   let dx=0,dy=0;if(keys.a||keys.arrowleft)dx--;if(keys.d||keys.arrowright)dx++;if(keys.w||keys.arrowup)dy--;if(keys.s||keys.arrowdown)dy++;
   if(joy.on){const jx=joy.x-joy.sx,jy=joy.y-joy.sy,l=Math.hypot(jx,jy);if(l>6){dx=jx/Math.max(l,40);dy=jy/Math.max(l,40)}}
   const l=Math.hypot(dx,dy);return l>1?{x:dx/l,y:dy/l}:{x:dx,y:dy};
@@ -685,7 +688,7 @@ function update(dt){
   for(const pt of pets){if(!pt.tx||Math.hypot(pt.tx-pt.x,pt.ty-pt.y)<5){if(Math.random()<dt*.5){pt.tx=rnd(470,700);pt.ty=rnd(740,930)}}else{const dx=pt.tx-pt.x,dy=pt.ty-pt.y,l=Math.hypot(dx,dy);pt.x+=dx/l*40*dt;pt.y+=dy/l*40*dt;pt.walk+=dt*12;pt.face=Math.sign(dx)||pt.face}}
   for(const p of pops){p.y+=p.vy*dt;if(p.chip)p.vy+=300*dt;p.life-=dt}pops=pops.filter(p=>p.life>0);
   if(build&&!DEMO){cam.x+=((keys.d|0)-(keys.a|0))*420*dt;cam.y+=((keys.s|0)-(keys.w|0))*420*dt}
-  if(!build){cam.x+=(P.x-W/2-cam.x)*Math.min(1,dt*6);cam.y+=(P.y-H/2-cam.y)*Math.min(1,dt*6)}
+  if(!build&&!window.__camLock){cam.x+=(P.x-W/2-cam.x)*Math.min(1,dt*6);cam.y+=(P.y-H/2-cam.y)*Math.min(1,dt*6)}
   else if(demoFinger&&demoFinger.pan){cam.x+=(demoFinger.x-W/2-cam.x)*Math.min(1,dt*3);cam.y+=(demoFinger.y-H/2+60-cam.y)*Math.min(1,dt*3)}
   clampCam();
   if(!build){const a=actionFor(near());const b=$('act');b.firstChild.textContent=a?a.ic:'✋';$('actLbl').textContent=a?a.l:'Подойди ближе';b.classList.toggle('off',!a||!!a.off)}
@@ -813,7 +816,7 @@ function drawAni(a){const K=KINDS[a.k],s=a.adult?1:.62,hop=Math.abs(Math.sin(a.w
   if(a.heart>0)E('💕',a.x,a.y-K.sz*.8-(2-a.heart)*10,14)}
 function fishSpot(){if(scene==='forest'){const sy=streamY(P.x);return{x:P.x+P.face*14,y:sy+(P.y>sy?-4:4)}}
   const dx=POND.x-P.x,dy=POND.y-P.y,l=Math.hypot(dx,dy)||1,k=Math.min(78,l*.85)/l;return{x:P.x+dx*k,y:P.y+dy*k}}
-function startFishing(where){if(energy<1)return;energy--;const R_=RODS[rod];fishing={where,st:'wait',tm:rnd(1.6,4.2)*R_.fast,f:fishSpot()};P.face=Math.sign(fishing.f.x-P.x)||P.face;
+function startFishing(where){const fs_=fishLeft(where);if(fs_.n<=0){const s=Math.ceil(FISH_REGEN-(Date.now()-fs_.at)/1000);toast(`🐟 Рыба ушла на глубину… новая через ${s} сек`);return}if(energy<1)return;energy--;const R_=RODS[rod];fishing={where,st:'wait',tm:rnd(1.6,4.2)*R_.fast,f:fishSpot()};P.face=Math.sign(fishing.f.x-P.x)||P.face;
   if(!prem.fishTip){prem.fishTip=1;toast('🎣 Жди, пока поплавок нырнёт, и жми «Тяни!»')}}
 function updateFishing(dt){if(P.moving){fishing=null;toast('🎣 Рыбалка прервана');return}
   fishing.tm-=dt;if(fishing.tm>0)return;
@@ -823,7 +826,7 @@ function fishTap(){const f=fishing;fishing=null;P.busy=.3;
   if(f.st!=='bite'){toast('🐟💨 Рано! Рыба испугалась');return}
   const tbl=FISH[f.where],luck=RODS[rod].luck,ws=tbl.map(r=>r[1]*(r[2]?luck:1)),tot=ws.reduce((a,b)=>a+b,0);let q=Math.random()*tot,k=tbl[0][0];
   for(let i=0;i<tbl.length;i++){q-=ws[i];if(q<=0){k=tbl[i][0];break}}
-  const g=GOODS[k],rare=tbl.find(r=>r[0]===k)[2];addInv(k);haptic('ok');P.hold=g.e;P.busy=.6;
+  const g=GOODS[k],rare=tbl.find(r=>r[0]===k)[2];addInv(k);{const o=fishLeft(f.where);if(o.n>=FISH_MAX)o.at=Date.now();o.n--;if(o.n<=2)setTimeout(()=>toast(o.n?`🐟 В водоёме осталось рыбы: ${o.n}`:'🐟 Рыба ушла на глубину. Приходи позже!'),700)}haptic('ok');P.hold=g.e;P.busy=.6;
   pop(f.f.x,f.f.y-30,`${g.e} ${g.n} · ${g.p} 🪙`);if(rare){sparkle(P.x,P.y-20,'🌟');toast(`🌟 Редкий улов: ${g.n}!`)}else if(k==='boot')toast('🥾 Сапог… бывает 😅');
   addXp(rare?10:3);renderHud();save()}
 function drawFishing(){const f=fishing,tx=P.x+P.face*22,ty=P.y-44,bob=f.st==='bite'?5+Math.sin(t*30)*2:Math.sin(t*3)*1.5;
@@ -959,7 +962,7 @@ const FT=[],ROCKS=[],BUSH=[],LOGS=[],FDEC=[],FTUFT=[];
   for(let i=0;i<90;i++)FDEC.push({x:r()*FW,y:r()*FH,e:['🍄','🌿','🌼','🍂','🌱'][Math.floor(r()*5)],s:12+r()*8});
   for(let i=0;i<520;i++)FTUFT.push({x:r()*FW,y:r()*FH,k:r()})}
 const FINDS=[{e:'🍄',n:'Белый гриб',p:60,w:5},{e:'🌺',n:'Дикий цветок',p:80,w:3},{e:'🍀',n:'Четырёхлистный клевер',p:120,w:2},{e:'🌿',n:'Женьшень',p:150,w:1.4,rare:1},{e:'💎',n:'Лесной кристалл',p:250,w:.6,rare:1}];
-const ANIMALS=[{e:'🐇',n:'Кролик',sp:70,b:5},{e:'🦔',n:'Ёжик',sp:30,b:6},{e:'🦊',n:'Лиса',sp:100,b:12,rare:1}];
+const ANIMALS=[{e:'🐇',n:'Кролик',sp:70,b:6},{e:'🦔',n:'Ёжик',sp:30,b:5},{e:'🦊',n:'Лиса',sp:100,b:12,rare:1}];
 let finds=[],wild=[],respawn=[];
 function freeSpot(minY){for(let a=0;a<200;a++){const x=70+Math.random()*(FW-140),y=Math.max(minY||90,90+Math.random()*(FH-160));
   if(!inWater(x,y)&&Math.abs(y-streamY(x))>40&&FT.every(o=>Math.hypot(o.x-x,o.y-y)>34)&&ROCKS.every(o=>Math.hypot(o.x-x,o.y-y)>34)&&Math.hypot(x-ENTR.x,y-ENTR.y)>140)return{x,y}}return{x:300,y:500}}
