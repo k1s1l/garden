@@ -98,6 +98,15 @@
   .gd i{display:block;font-style:normal;font-size:10px;color:#777;font-weight:800}.gd b{display:block;font-size:22px}.gd span{display:block;font-size:9.5px;font-weight:800;line-height:1.15}
   .gd.big{grid-column:span 2;background:#fff3c4}.gd.now{border-color:#ffb300;background:#fff7d6;animation:pulse 1s infinite alternate}.gd.done{opacity:.5}
   .gd em{position:absolute;top:2px;right:6px;font-style:normal;color:#2fae3a;font-weight:900}
+  .row.first{background:linear-gradient(135deg,#e6fff0,#d8f3ff);border:2px dashed #2fae3a}
+  .row.deal{background:linear-gradient(135deg,#ffe3e3,#fff3c4);border:2px solid #e0453a}
+  .btn s{opacity:.6;font-weight:600;margin-right:4px}
+  .ssn{display:grid;grid-template-columns:34px 1fr 1fr;gap:6px;align-items:stretch;margin:5px 0}
+  .ssn>b{display:flex;align-items:center;justify-content:center;background:#eef3ea;border-radius:10px;font-size:14px}
+  .ssn .rw{border-radius:10px;padding:6px 6px;background:#f4f7f2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:12px;font-weight:800;min-height:46px;border:2px solid transparent}
+  .ssn .rw.g{background:linear-gradient(135deg,#fff3c4,#ffe08a)}.ssn .rw.ok{border-color:#2fae3a;cursor:pointer}.ssn .rw.done{opacity:.45}.ssn .rw.lock{filter:grayscale(.6);opacity:.7}
+  .ssn .rw i{font-style:normal;font-size:10px;color:#2fae3a}
+  .ssnh{display:grid;grid-template-columns:34px 1fr 1fr;gap:6px;font-size:11px;font-weight:900;text-align:center;color:#666}
   .pbar{height:6px;background:#e3e9df;border-radius:4px;margin-top:4px;overflow:hidden}.pbar i{display:block;height:100%;background:#2fae3a;border-radius:4px}
   .row .its em{font-style:normal;font-weight:800;color:#c0392b;margin-right:4px}.row .its em.ok{color:#2a7d22}
   .oc{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none!important}.skip{border:0;background:none;color:#999;font-size:12px;cursor:pointer}
@@ -192,6 +201,8 @@
 
   <div class="modal" id="mVil"><div class="sheet"><div id="vilBody" class="scroll"></div><button class="btn close" data-close>Закрыть</button></div></div>
 
+  <div class="modal" id="mNudge"><div class="sheet"><div id="nudgeBody"></div><button class="btn gold wide" id="nudgeBuy"></button><button class="btn close" data-close>Не сейчас</button></div></div>
+  <div class="modal" id="mGift"><div class="sheet"><h3>🎁 Подарок другу</h3><p id="giftWho"></p><div id="giftList"></div><button class="btn close" data-close>Закрыть</button></div></div>
   <div class="modal" id="mDaily"><div class="sheet">
     <div class="tabs" id="dailyTabs"></div>
     <div id="dailyBody" class="scroll"></div>
@@ -279,6 +290,8 @@ const DECOR=[
   {id:'stat',e:'🗿',n:'Статуя',c:60,r:6,b:12,s:40},
   {id:'sak',e:'🌸',n:'Сакура',st:10,b:15,s:30},
   {id:'fount',e:'⛲',n:'Фонтан',st:25,b:30,s:50},
+  {id:'xtree',e:'🎄',n:'Ёлка',ev:1,b:25,s:54},
+  {id:'snowman',e:'⛄',n:'Снеговик',ev:1,b:15,s:42},
 ];
 const D=id=>DECOR.find(d=>d.id===id);
 // ----- pasture, animals, goods, fishing -----
@@ -441,8 +454,8 @@ function renderHud(){$('coins').textContent=coins;$('bk').textContent=basket.len
   $('drops').innerHTML=Array.from({length:wcap()},(_,i)=>`<i class="${i<water||prem.goldCan?'f':''}"></i>`).join('');$('drops').classList.toggle('inf',prem.goldCan);$('canBox').firstChild.textContent=prem.goldCan?'🏆 ':'🪣 ';
   $('lvl').textContent=level+(isVip()?' 👑':'');$('invN').textContent=invN()}
 function renderCat(){const c=$('cat');
-  const items=[{id:'up',e:'⬆️',n:'Улучшить грядку',lbl:'🪙 🪵 🪨'},{id:'buy',e:'➕',n:'Новая грядка',lbl:cost(plotCost())},...DECOR,{id:'del',e:'🗑',n:'Убрать',lbl:'+50%'}];
-  c.innerHTML=items.map(d=>`<div class="it${bsel===d.id?' on':''}${d.fruit?' tr':''}" data-id="${d.id}"><div>${d.fruit?'🌳':d.e}</div><b>${d.n}${d.fruit?' '+d.fruit:''}</b>${d.st?`<span class="s">${prem.credits[d.id]?'есть ×'+prem.credits[d.id]:'⭐ '+d.st}</span>`:`<span>${d.lbl||cost(d)}</span>`}${d.b?`<i>+${d.b} ✨</i>`:''}</div>`).join('');
+  const items=[{id:'up',e:'⬆️',n:'Улучшить грядку',lbl:'🪙 🪵 🪨'},{id:'buy',e:'➕',n:'Новая грядка',lbl:cost(plotCost())},...DECOR.filter(d=>!d.ev||prem.credits[d.id]>0),{id:'del',e:'🗑',n:'Убрать',lbl:'+50%'}];
+  c.innerHTML=items.map(d=>`<div class="it${bsel===d.id?' on':''}${d.fruit?' tr':''}" data-id="${d.id}"><div>${d.fruit?'🌳':d.e}</div><b>${d.n}${d.fruit?' '+d.fruit:''}</b>${d.st||d.ev?`<span class="s">${prem.credits[d.id]?'есть ×'+prem.credits[d.id]:'⭐ '+d.st}</span>`:`<span>${d.lbl||cost(d)}</span>`}${d.b?`<i>+${d.b} ✨</i>`:''}</div>`).join('');
   c.querySelectorAll('.it').forEach(el=>el.onclick=()=>selectBuild(el.dataset.id))}
 function selectBuild(id){bsel=id;renderCat();const it=D(id);
   $('hint').textContent=id==='up'?'Ур.2: '+cost(LV[2])+' · Ур.3: '+cost(LV[3]):id==='buy'?'Нажми на пустое место с замком':id==='del'?'Нажми на украшение, чтобы убрать':it&&it.fruit?`${it.n} даёт ${it.fruit} каждые ${it.ft} сек — продавай в лавке`:'Нажми на свободное место на траве';
@@ -458,7 +471,9 @@ $('starBtn').onclick=()=>openShop();
 const SHOP=[
   {id:'starter',tab:'hot',e:'🎁',n:'Набор новичка',d:'1500 🪙 · 20 🪵 · 10 🪨 · ⚡ · 🌈×3',st:25,tag:'−66%'},
   {id:'spring',tab:'hot',e:'🌸',n:'Набор «Весна»',d:'Сакура + персик + фонтан · +59 ✨',st:40,tag:'−20%'},
-  {id:'vip',tab:'hot',e:'👑',n:'VIP-фермер на 30 дней',d:'Энергия 50 и ×2 быстрее · корзина +4 · подарок каждый день',st:150,vip:1},
+  {id:'ny_set',tab:'hot',e:'🎄',n:'Новогодний набор',d:'Ёлка + снеговик + наряд «Дед Мороз» + 5000 🪙 + 🌈×3',st:49,tag:'до 15.01',until:'2027-01-16'},
+  {id:'pass_winter',tab:'hot',e:'❄️',n:'Зимний пропуск',d:'Золотая линейка наград сезона: наряд, ёлка, лунные розы, монеты',st:75,until:'2027-02-01',once:()=>prem.pass&&prem.pass.gold},
+  {id:'vip',tab:'hot',e:'👑',n:'Фермер+ на 30 дней',d:'⚡ 50 и ×2 быстрее · корзина +4 · 4-й заказ жителей · ❄️ +50% в сезоне · 👑 в рейтинге · подарок каждый день',st:150,vip:1},
   {id:'coins_s',tab:'res',e:'💰',n:'Мешок монет',d:'2000 🪙',st:20},
   {id:'coins_l',tab:'res',e:'🏦',n:'Сундук монет',d:'12000 🪙 · выгоднее на 20%',st:90,tag:'ХИТ'},
   {id:'res_s',tab:'res',e:'🪵',n:'Связка ресурсов',d:'30 🪵 + 20 🪨',st:15},
@@ -476,6 +491,7 @@ const SHOP=[
   {id:'ani_ghen',tab:'farm',e:'🐓',n:'Золотой петух',d:'Несёт 🌟 золотые яйца по 220 🪙 · Курятник',st:20},
   {id:'ani_peac',tab:'farm',e:'🦚',n:'Павлин',d:'Перья по 160 🪙 и +25 ✨ · Курятник',st:30},
   {id:'ani_goat',tab:'farm',e:'🐐',n:'Коза',d:'Сыр по 170 🪙, размножается · Овчарня',st:20},
+  {id:'fish_refill',tab:'farm',e:'🐟',n:'Полный водоём',d:'Рыба сразу возвращается во все водоёмы',st:3},
   {id:'rod_carbon',tab:'farm',e:'🎣',n:'Карбоновая удочка',d:'Клюёт быстрее, редкая рыба ×2.5',st:25,once:()=>rod>=2},
   {id:'rod_gold',tab:'farm',e:'✨',n:'Золотая удочка',d:'Клюёт вдвое быстрее, редкая рыба ×4',st:60,once:()=>rod>=3},
   {id:'outfit_forest',tab:'style',e:'🌲',n:'Наряд «Лесник»',d:'Зелёная шляпа и комбинезон',st:20,of:'forest'},
@@ -490,26 +506,31 @@ function openShop(tab){if(tab)shopTab=tab;renderShop();$('mShop').classList.add(
 function renderShop(){
   $('shopTabs').innerHTML=TABS.map(([k,n])=>`<button class="${k===shopTab?'on':''}" data-k="${k}">${n}</button>`).join('');
   $('shopTabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{shopTab=b.dataset.k;renderShop()});
-  const list=SHOP.filter(it=>it.tab===shopTab&&!(it.id==='starter'&&!starterLeft()));
-  $('shopList').innerHTML=(shopTab==='style'?`<div class="row"><span class="ic">🧑‍🌾</span><div><b>Обычный</b><span>Классика</span></div>${prem.outfit?'<button class="btn blue" data-of="">Надеть</button>':'<span class="own">Надет</span>'}</div>`:'')+
+  const list=SHOP.filter(it=>it.tab===shopTab&&!(it.id==='starter'&&!starterLeft())&&!(it.until&&utcDay()>=it.until));
+  const dl=SHOP.find(x=>x.id===dealOf()),dOwn=dl&&((dl.of&&prem.outfits.includes(dl.of))||(dl.once&&dl.once())||canGrant(dl.id));
+  $('shopList').innerHTML=(prem.firstBuy?'':'<div class="row first"><span class="ic">🎁</span><div><b>Бонус за первую покупку</b><span>К любой первой покупке — ещё 3000 🪙 и 🌸 сакура в подарок</span></div></div>')+
+    (shopTab==='hot'&&dl?`<div class="row deal"><span class="ic">${dl.e}</span><div><b>${dl.n}<i class="tag">−50% сегодня</i></b><span>${dl.d} · ⏳ ${hms(dealLeft())}</span></div>${dOwn?'<span class="own">✓ Есть</span>':`<button class="btn gold" data-deal="${dl.id}"><s>⭐${dl.st}</s>⭐ ${Math.ceil(dl.st/2)}</button>`}</div>`:'')+
+    (shopTab==='style'?`<div class="row"><span class="ic">🧑‍🌾</span><div><b>Обычный</b><span>Классика</span></div>${prem.outfit?'<button class="btn blue" data-of="">Надеть</button>':'<span class="own">Надет</span>'}</div>`:'')+
     list.map(it=>{const ownOf=it.of&&prem.outfits.includes(it.of),done=it.once&&it.once();
     const right=ownOf?(prem.outfit===it.of?'<span class="own">Надет</span>':`<button class="btn blue" data-of="${it.of}">Надеть</button>`):done?'<span class="own">✓ Есть</span>':`<button class="btn gold" data-buy="${it.id}">⭐ ${it.st}</button>`;
     let d=it.d;if(it.id==='starter'&&prem.starterAt)d+=` · ⏳ ${hms(starterLeft())}`;if(it.id==='vip'&&isVip())d=`Активен ещё ${Math.ceil((prem.vipUntil-Date.now())/864e5)} дн. · продлить`;
+    if(it.until&&it.id!=='ny_set')d+=` · ⏳ ${Math.max(1,Math.ceil((Date.parse(it.until)-Date.now())/864e5))} дн.`;
     if(it.id==='fert'&&fertOn())d=`Действует ещё ${hms(prem.fertUntil-Date.now())}`;if(it.id==='rainbow5'&&prem.rainbow)d+=` · у тебя ${prem.rainbow}`;
     return`<div class="row${it.tag&&it.tab==='hot'?' hot':''}${it.vip?' vipr':''}"><span class="ic">${it.e}</span><div><b>${it.n}${it.tag?`<i class="tag">${it.tag}</i>`:''}</b><span>${d}</span></div>${right}</div>`}).join('');
   $('shopList').querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>buy(b.dataset.buy));
+  $('shopList').querySelectorAll('[data-deal]').forEach(b=>b.onclick=()=>buy(b.dataset.deal,{deal:1}));
   $('shopList').querySelectorAll('[data-of]').forEach(b=>b.onclick=()=>{prem.outfit=b.dataset.of;renderShop();save(true);toast('👕 Наряд надет')})}
 let buying=false;
-async function buy(id){
+async function buy(id,opt){opt=opt||{};
   if(buying)return;
-  if(DEMO){if(!canGrant(id))grant(id);return}
-  {const err=canGrant(id);if(err){toast(err);return}}
+  if(DEMO){if(!opt.to&&!canGrant(id))grant(id);return}
+  if(!opt.to){const err=canGrant(id);if(err){toast(err);return}}
   if(!TG){toast('⭐ Покупки работают внутри Telegram');return}
   if(!TG.openInvoice||!TG.isVersionAtLeast||!TG.isVersionAtLeast('6.1')){toast('Обнови Telegram, чтобы платить звёздами');return}
   buying=true;toast('⭐ Открываю оплату…');
-  try{const r=await fetch('/api/invoice',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,initData:TG.initData})});
+  try{const r=await fetch('/api/invoice',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,initData:TG.initData,deal:opt.deal?1:undefined,to:opt.to})});
     const j=await r.json();if(!j.link)throw new Error(j.error||'Ошибка оплаты');
-    TG.openInvoice(j.link,st=>{buying=false;if(st==='paid')grant(id);else if(st==='failed')toast('❌ Оплата не прошла');else if(st==='cancelled')toast('Покупка отменена')})}
+    TG.openInvoice(j.link,st=>{buying=false;if(st==='paid'){if(opt.to){haptic('ok');toast('🎁 Подарок отправлен! Друг получит его, когда зайдёт в игру');$('mGift').classList.remove('show')}else grant(id);firstBonus()}else if(st==='failed')toast('❌ Оплата не прошла');else if(st==='cancelled')toast('Покупка отменена')})}
   catch(e){buying=false;toast('❌ '+e.message)}}
 function grant(id){
   const D_=864e5;let msg='';
@@ -523,7 +544,10 @@ function grant(id){
     case'vres_fairy':case'vres_wizard':case'vres_queen':{const k=id.slice(5),j=vFreeLot();if(j>=0)addResident(j,k);msg=RES_KINDS[k].e+' '+RES_KINDS[k].n+' живёт в твоей деревне!';break}
     case'pen_up':if((pens[expTarget]||0)<EXP_MAX)doExpand(expTarget);msg='🏗️ Расширено!';break;
     case'pack_crystal':case'pack_moon':{const S_=SEEDS.find(x=>x.st===id);prem.seeds=prem.seeds||{};prem.seeds[S_.id]=(prem.seeds[S_.id]||0)+S_.pack;sel=SEEDS.indexOf(S_);renderBar();msg=`${S_.e} +${S_.pack} семян: ${S_.n}`;break}
-    case'vip':prem.vipUntil=Math.max(Date.now(),prem.vipUntil)+30*D_;energy=maxEn();prem.gift='';msg='👑 Ты VIP-фермер на 30 дней!';break;
+    case'ny_set':['xtree','snowman'].forEach(k=>prem.credits[k]=(prem.credits[k]||0)+1);if(!prem.outfits.includes('winter'))prem.outfits.push('winter');prem.outfit='winter';add(5000);prem.rainbow+=3;msg='🎄 С Новым годом! Ёлка и снеговик ждут в 🔨 Стройке';break;
+    case'pass_winter':ssn().gold=1;msg='❄️ Зимний пропуск активен! Забирай золотые награды';setTimeout(()=>openDaily('season'),600);break;
+    case'fish_refill':prem.fishStock={};msg='🐟 Рыба вернулась во все водоёмы!';break;
+    case'vip':prem.vipUntil=Math.max(Date.now(),prem.vipUntil)+30*D_;energy=maxEn();prem.gift='';msg='👑 Ты Фермер+ на 30 дней!';setTimeout(vipGift,1500);break;
     case'coins_s':add(2000);msg='💰 +2000 🪙';break;
     case'coins_l':add(12000);msg='🏦 +12000 🪙';break;
     case'res_s':add(0,30,20);msg='🪵 +30 · 🪨 +20';break;
@@ -541,6 +565,19 @@ function grant(id){
     default:if(id.startsWith('ani_')){addAnimal(id.slice(4));return}
       if(id.startsWith('outfit_')){const o=id.slice(7);if(!prem.outfits.includes(o))prem.outfits.push(o);prem.outfit=o;msg='👕 Новый наряд надет!'}}
   haptic('ok');sparkle(P.x,P.y-20,'⭐');toast(msg||'✨ Спасибо!');renderBar();renderHud();if($('mShop').classList.contains('show'))renderShop();save(true)}
+function firstBonus(){if(prem.firstBuy)return;prem.firstBuy=1;coins+=3000;prem.credits.sak=(prem.credits.sak||0)+1;
+  setTimeout(()=>{sparkle(P.x,P.y-20,'🎁');toast('🎁 Бонус за первую покупку: +3000 🪙 и 🌸 сакура!')},2200);renderHud();save(true)}
+// daily deal: the same item for everyone, half price, changes at 00:00 UTC (the server checks the price)
+const DEAL_POOL=['coins_l','res_l','fert','rod_gold','outfit_gold','decor_fount','gold_pig','pack_moon','ani_peac','rod_carbon'];
+const utcDay=(t=Date.now())=>new Date(t).toISOString().slice(0,10);
+const dealOf=(d=utcDay())=>DEAL_POOL[hashStr('deal'+d)%DEAL_POOL.length];
+const dealLeft=()=>{const d=new Date();return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+1)-Date.now()};
+// a gentle offer at the moment it is actually useful; each kind at most once per cooldown, and never two in a row
+function nudge(kind,id,ic,title,text,cd){if(DEMO||visiting||!TG||!ready||document.querySelector('.modal.show'))return;
+  const A=prem.nudge||(prem.nudge={}),now=Date.now();if(now-(A[kind]||0)<(cd||30*60e3)||now-(A._||0)<8*60e3)return;
+  const it=SHOP.find(x=>x.id===id);if(!it||canGrant(id))return;A[kind]=A._=now;
+  $('nudgeBody').innerHTML=`<div style="font-size:46px;text-align:center">${ic}</div><h3 style="text-align:center">${title}</h3><p style="text-align:center">${text}</p>`;
+  $('nudgeBuy').textContent=`${it.n} · ⭐ ${it.st}`;$('nudgeBuy').onclick=()=>{$('mNudge').classList.remove('show');buy(id)};$('mNudge').classList.add('show');save()}
 function growAll(){for(const p of plots)if(p.own&&p.s&&p.st<3){p.st=3;p.g=0;p.wet=false;sparkle(p.x,p.y)}
   for(const dc of decor)if(D(dc.id).fruit)dc.g=1;if(typeof BUSH!=='undefined')for(const b of BUSH){b.ripe=true;b.g=1}}
 $('rush').onclick=()=>buy('grow_all');
@@ -552,8 +589,8 @@ $('offerBuy').onclick=()=>buy('starter');
 function maybeOffer(){if(DEMO||prem.starter||$('mShop').classList.contains('show')||document.querySelector('.modal.show'))return;
   if(!prem.starterAt){prem.starterAt=Date.now();save()}
   if(!starterLeft())return;$('mOffer').classList.add('show')}
-function vipGift(){if(!isVip())return;const day=new Date().toDateString();if(prem.gift===day)return;prem.gift=day;coins+=200;wood+=5;stone+=3;energy=maxEn();
-  toast('👑 VIP-подарок дня: 200 🪙 · 5 🪵 · 3 🪨 · ⚡');renderHud();save()}
+function vipGift(){if(!isVip())return;const day=new Date().toDateString();if(prem.gift===day)return;prem.gift=day;coins+=300;wood+=5;stone+=3;energy=maxEn();prem.rainbow=(prem.rainbow||0)+1;
+  toast('👑 Подарок Фермера+: 300 🪙 · 5 🪵 · 3 🪨 · 🌈 · ⚡');renderHud();save()}
 setTimeout(vipGift,2500);
 setTimeout(maybeOffer,prem.starterAt?20000:90000);
 setInterval(()=>{if($('mOffer').classList.contains('show'))$('offerTimer').textContent='⏳ Осталось '+hms(starterLeft());
@@ -580,7 +617,7 @@ function buildTap(wx,wy){
     if(i<0){toast('Тут нечего убирать');return}const it=D(decor[i].id);if(it.c)coins+=Math.floor(it.c/2);pop(decor[i].x,decor[i].y-20,'💨');decor.splice(i,1)}
   else{const it=D(bsel),x=Math.round(wx/T)*T,y=Math.round(wy/T)*T;
     if(blocked(x,y,!!it.fruit)){toast('Здесь нельзя ставить');return}
-    if(it.st){if(prem.credits[it.id]>0)prem.credits[it.id]--;else if(!DEMO){buy('decor_'+it.id);return}renderCat()}
+    if(it.st||it.ev){if(prem.credits[it.id]>0)prem.credits[it.id]--;else if(it.ev){toast('❄️ Это награда Зимнего сезона');return}else if(!DEMO){buy('decor_'+it.id);return}renderCat()}
     else{if(!canPay(it)){toast('Нужно: '+cost(it));return}pay(it)}
     decor.push({id:it.id,x,y,g:0});sparkle(x,y);pop(x,y-40,`+${it.b} ✨`);addXp(Math.ceil(it.b/2))}
   renderHud();save();
@@ -636,7 +673,10 @@ function actionFor(n){
 function doAction(){
   if(visiting)return;
   if(fishing&&!build){fishTap();return}
-  if(P.busy>0||build)return;const n=near(),a=actionFor(n);if(!a||a.off)return;
+  if(P.busy>0||build)return;const n=near(),a=actionFor(n);
+  if(a&&a.off){if(a.l==='Нет энергии')nudge('en','energy_full','⚡','Энергия закончилась','Она восстанавливается сама, пока ты отдыхаешь. Или можно сразу до максимума.');
+    else if(a.l==='Корзина полна'&&!isVip())nudge('bk','vip','🧺','Корзина полна','Отнеси урожай в лавку 🪙 — или стань Фермером+: корзина +4, энергия ×2 и подарок каждый день.',3*864e5)}
+  if(!a||a.off)return;
   P.busy=0.35;haptic();const tb=$('act');tb.classList.add('tap');setTimeout(()=>tb.classList.remove('tap'),120);
   if(scene==='forest'){doForest(n);renderHud();return}
   if(scene==='village'){doVillage(n);renderHud();return}
@@ -912,7 +952,7 @@ function drawAni(a){const K=KINDS[a.k],s=a.adult?1:.62,hop=Math.abs(Math.sin(a.w
   if(a.heart>0)E('💕',a.x,a.y-K.sz*.8-(2-a.heart)*10,14)}
 function fishSpot(){if(scene==='forest'){const sy=streamY(P.x);return{x:P.x+P.face*14,y:sy+(P.y>sy?-4:4)}}
   const dx=POND.x-P.x,dy=POND.y-P.y,l=Math.hypot(dx,dy)||1,k=Math.min(78,l*.85)/l;return{x:P.x+dx*k,y:P.y+dy*k}}
-function startFishing(where){const fs_=fishLeft(where);if(fs_.n<=0){const s=Math.ceil(FISH_REGEN-vilPerk('fish')-(Date.now()-fs_.at)/1000);toast(`🐟 Рыба ушла на глубину… новая через ${s} сек`);return}if(energy<1)return;energy--;const R_=RODS[rod];fishing={where,st:'wait',tm:rnd(1.6,4.2)*R_.fast,f:fishSpot()};P.face=Math.sign(fishing.f.x-P.x)||P.face;
+function startFishing(where){const fs_=fishLeft(where);if(fs_.n<=0){const s=Math.ceil(FISH_REGEN-vilPerk('fish')-(Date.now()-fs_.at)/1000);toast(`🐟 Рыба ушла на глубину… новая через ${s} сек`);setTimeout(()=>nudge('fish','fish_refill','🐟','Рыба ушла на глубину','Она вернётся сама через '+s+' сек. А можно наполнить все водоёмы прямо сейчас.'),900);return}if(energy<1)return;energy--;const R_=RODS[rod];fishing={where,st:'wait',tm:rnd(1.6,4.2)*R_.fast,f:fishSpot()};P.face=Math.sign(fishing.f.x-P.x)||P.face;
   if(!prem.fishTip){prem.fishTip=1;toast('🎣 Жди, пока поплавок нырнёт, и жми «Тяни!»')}}
 function updateFishing(dt){if(P.moving){fishing=null;toast('🎣 Рыбалка прервана');return}
   fishing.tm-=dt;if(fishing.tm>0)return;
@@ -972,7 +1012,8 @@ function drawDecor(d){const it=D(d.id),x=d.x,y=d.y;
   if(it.id==='lamp'){const g=ctx.createRadialGradient(x,y-14,2,x,y-14,40);g.addColorStop(0,'#ffd56a66');g.addColorStop(1,'#ffd56a00');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y-14,40,0,7);ctx.fill()}
   if(it.id==='sak'){shadow(x,y+14,24,7);ctx.fillStyle='#7a4a24';rr(x-4,y-16,8,28,3);circ(x,y-38,24,'#ffb7d0');circ(x-16,y-30,15,'#ffc8db');circ(x+16,y-30,15,'#ffa8c6');circ(x-4,y-46,12,'#ffd8e6');
     if(Math.sin(t*2+x)>.7)pops.push({x:x+rnd(-20,20),y:y-30,s:'🌸',small:1,life:.8,vy:30});return}
-  shadow(x,y+it.s*0.38,it.s*0.42,it.s*0.14);E(it.e,x,y,it.s)}
+  shadow(x,y+it.s*0.38,it.s*0.42,it.s*0.14);E(it.e,x,y,it.s);
+  if(it.id==='xtree')for(let i=0;i<6;i++)if(Math.sin(t*3+i*1.9+x)>-.2)circ(x+[-12,11,-6,14,2,-15][i],y+[8,2,-6,12,-16,16][i],2.6,['#ff4d4d','#ffd84d','#4dc3ff','#ff7ad9','#ffffff','#7dff7a'][i])}
 function drawHouse(){const x=HOUSE.x,y=HOUSE.y,L5=houseLv,lv=Math.min(3,houseLv),hw=[0,80,100,108,112,116][L5];shadow(x,y+50,hw+22,16);
   if(L5>=4)for(const sx of[-1,1]){const tx=x+sx*(hw-4);ctx.fillStyle=L5===5?'#d8cdb8':'#c9bfae';rr(tx-16,y-118,32,160,4);ctx.fillStyle='#00000014';for(let j=0;j<9;j++)ctx.fillRect(tx-16+(j%2)*10,y-110+j*16,16,2);
     ctx.fillStyle=L5===5?'#7d2fb3':'#8e2c20';ctx.beginPath();ctx.moveTo(tx-22,y-116);ctx.lineTo(tx,y-162);ctx.lineTo(tx+22,y-116);ctx.fill();ctx.fillStyle='#8fd3ff';rr(tx-6,y-96,12,18,6);
@@ -1028,7 +1069,8 @@ function drawGate(){const x=GATE.x,y=GATE.y;shadow(x,y+26,30,7);ctx.fillStyle='#
 const OUTFITS={'':{o:'#2f6fd6',s:'#e94b3c',h:'#f2c94c',h2:'#e0b33a',b:'#d9473b'},
   forest:{o:'#3f7a3a',s:'#c9a06a',h:'#2f5e2c',h2:'#3e7a3a',b:'#e8c04a'},
   cowboy:{o:'#3b5f9e',s:'#f0e6d0',h:'#8a5a2e',h2:'#a06a38',b:'#3a2414',brim:21},
-  gold:{o:'#e0a800',s:'#fff3b0',h:'#ffd34d',h2:'#ffc107',b:'#e94b3c'}};
+  gold:{o:'#e0a800',s:'#fff3b0',h:'#ffd34d',h2:'#ffc107',b:'#e94b3c'},
+  winter:{o:'#c62828',s:'#ffffff',h:'#d32f2f',h2:'#ffffff',b:'#ffffff'}};
 function drawPlayer(){
   const x=P.x,y=P.y,sw=P.moving?Math.sin(P.walk):0,bob=P.moving?Math.abs(Math.sin(P.walk))*2:0;
   shadow(x,y+22,15,5);
@@ -1320,7 +1362,7 @@ const RES_KINDS={
   granny:{e:'👵',n:'Бабушка',d:'платит ренту больше',rent:40},
   fairy:{e:'🧚',n:'Фея',d:'урожай +10%, +20 красоты',rent:60,star:'vres_fairy'},
   wizard:{e:'🧙',n:'Волшебник',d:'рента +150 🪙/ч',rent:150,star:'vres_wizard'},
-  queen:{e:'👸',n:'Королева',d:'+100 красоты, +10% опыта',rent:100,star:'vres_queen'}};
+  queen:{e:'👸',n:'Королева',d:'+30 красоты, +10% опыта',rent:100,star:'vres_queen'}};
 const RES_NAMES=['Нюра','Михалыч','Гоша','Стёпа','Оля','Борис','Даша','Вика','Коля','Зина','Петрович','Валя','Тоня','Сеня','Люба','Федя','Маруся','Гена','Клава','Тимофей'];
 function vLot(i){return vil.lots[i]||(vil.lots[i]={own:i===0,lv:0,bt:0,res:[],rentAt:Date.now()})}
 function vPop(){return vil.lots.reduce((s,l)=>s+(l&&l.res?l.res.length:0),0)}
@@ -1332,7 +1374,7 @@ function vilPerk(k){const n=vCount;
   if(k==='en')return 2*Math.min(10,n('smith'));
   if(k==='fish')return Math.min(12,n('fisher'));
   return 1}
-function vilBeauty(){return vil.lots.reduce((s,l)=>s+(l&&l.own?5+(l.lv||0)*15:0),0)+vPop()*3+5*vCount('artist')+20*vCount('fairy')+100*vCount('queen')}
+function vilBeauty(){return vil.lots.reduce((s,l)=>s+(l&&l.own?5+(l.lv||0)*15:0),0)+vPop()*3+5*vCount('artist')+20*vCount('fairy')+30*vCount('queen')}
 function lotUnlocked(i){return vPop()>=VLOT_POP[i]}
 const vRentRate=l=>(l.res||[]).reduce((s,r)=>s+RES_KINDS[r.k].rent,0)*(1+.25*Math.max(0,(l.lv||1)-1));
 function vRent(l){if(!l.res||!l.res.length)return 0;const h=Math.min(8,(Date.now()-(l.rentAt||Date.now()))/36e5);return Math.floor(vRentRate(l)*h)}
@@ -1440,7 +1482,7 @@ function dailyState(){const D=prem.daily||(prem.daily={last:'',streak:0,lost:0})
   return{D,can:true,next:1,broken:D.lost}}
 function claimDaily(){const s=dailyState();if(!s.can)return;const D=s.D;D.streak=s.next;D.last=dayKey();D.lost=0;const g=GIFTS[(D.streak-1)%7];
   coins+=g.c||0;wood+=g.w||0;stone+=g.s||0;if(g.en)energy=maxEn();if(g.r)prem.rainbow=(prem.rainbow||0)+g.r;if(g.sak)prem.credits.sak=(prem.credits.sak||0)+1;
-  haptic('ok');sparkle(P.x,P.y-20,'🎁');toast(`🎁 День ${D.streak}: ${g.t}`);addXp(5);renderBar();renderHud();save(true);renderDaily()}
+  haptic('ok');sparkle(P.x,P.y-20,'🎁');toast(`🎁 День ${D.streak}: ${g.t}`+(seasonOn()?' · ❄️ +10':''));ssnAdd(10);addXp(5);renderBar();renderHud();save(true);renderDaily()}
 
 const QPOOL=[
   {k:'harvest',e:'🧺',t:'Собери урожай',n:l=>8+l*2},
@@ -1464,33 +1506,57 @@ function quests(){const today=dayKey();let Q=prem.quests;
 function qev(k,n=1){if(visiting||DEMO)return;const Q=quests();for(const q of Q.list)if(q.k===k&&q.have<q.n){q.have=Math.min(q.n,q.have+n);
   if(q.have>=q.n){const d=QPOOL.find(x=>x.k===k);setTimeout(()=>toast(`✅ Задание выполнено: ${d.t}! Награда в 📋`),900);haptic('ok')}}
   updateBadge()}
-function claimQuest(i){const Q=quests(),q=Q.list[i];if(!q||q.claimed||q.have<q.n)return;q.claimed=true;coins+=qReward();addXp(10);
-  toast(`🎉 +${qReward()} 🪙`);if(Q.list.every(x=>x.claimed)&&!Q.bonus){Q.bonus=true;energy=maxEn();prem.rainbow=(prem.rainbow||0)+1;coins+=300;sparkle(P.x,P.y-20,'🏆');setTimeout(()=>toast('🏆 Все задания дня! ⚡ полная, 🌈 1, +300 🪙'),1000);renderBar()}
+function claimQuest(i){const Q=quests(),q=Q.list[i];if(!q||q.claimed||q.have<q.n)return;q.claimed=true;coins+=qReward();addXp(10);ssnAdd(10);
+  toast(`🎉 +${qReward()} 🪙`);if(Q.list.every(x=>x.claimed)&&!Q.bonus){Q.bonus=true;ssnAdd(15);energy=maxEn();prem.rainbow=(prem.rainbow||0)+1;coins+=300;sparkle(P.x,P.y-20,'🏆');setTimeout(()=>toast('🏆 Все задания дня! ⚡ полная, 🌈 1, +300 🪙'),1000);renderBar()}
   renderHud();save(true);renderDaily()}
 
 const VILL=[['👵','Бабушка Нюра'],['👴','Дед Михалыч'],['👨‍🍳','Повар Гоша'],['🎣','Рыбак Стёпа'],['👩‍🏫','Учительница Оля'],['🧔','Кузнец Борис'],['👧','Внучка Даша'],['👮','Участковый Петрович'],['🧑‍🎨','Художница Вика'],['👨‍🌾','Сосед Коля']];
 const ORDER_WAIT=8*60e3;
 function orderGoods(){const g=['karas','shrimp'];for(const a of herd){const p=KINDS[a.k].pr;if(p&&!g.includes(p))g.push(p)}if(pigs.length)g.push('truffle');
   if(HL[houseLv].kitchen)g.push(...RECIPES.slice(0,3).map(r=>r.id));return g.filter(k=>GOODS[k])}
+// ---------- ❄️ Winter season pass: snowflakes from daily play, a free and a gold reward track ----------
+const SEASON={id:'w27',n:'Зимний сезон',end:Date.parse('2027-02-01T00:00:00Z'),per:60};
+const SREW=[ // [free, gold] per level
+  [{c:300},{c:1000}],[{w:10,s:6},{r:2}],[{en:1},{pk:'crystal',n:3}],[{c:400},{of:'winter'}],[{r:1},{c:2000}],
+  [{w:15,s:10},{en:1}],[{c:500},{cr:'xtree'}],[{cr:'snowman'},{pk:'moon',n:2}],[{c:600},{c:2500}],[{en:1},{r:3}],
+  [{w:20,s:15},{w:60,s:40}],[{c:700},{cr:'snowman'}],[{r:2},{c:3000}],[{c:800},{pk:'moon',n:3}],[{pk:'crystal',n:2},{en:1}],
+  [{c:900},{c:3500}],[{w:25,s:20},{r:4}],[{en:1},{cr:'sak'}],[{c:1000},{c:4000}],[{r:2},{pk:'moon',n:5}],
+  [{c:1200},{w:100,s:80}],[{cr:'xtree'},{c:5000}],[{c:1500},{cr:'fount'}],[{w:40,s:30},{r:5}],[{res:'fairy'},{res:'queen'}]];
+const seasonOn=()=>Date.now()<SEASON.end;
+function ssn(){let S=prem.pass;if(!S||S.id!==SEASON.id)S=prem.pass={id:SEASON.id,pts:0,f:[],g:[],gold:0};return S}
+const ssnLv=()=>Math.min(SREW.length,Math.floor(ssn().pts/SEASON.per));
+function rewLabel(r){if(r.c)return'🪙 '+r.c;if(r.w)return`🪵 ${r.w} · 🪨 ${r.s}`;if(r.en)return'⚡ полная';if(r.r)return'🌈 '+r.r;
+  if(r.pk){const S_=SEEDS.find(x=>x.id===r.pk);return S_.e+' ×'+r.n}if(r.cr)return D(r.cr).e+' '+D(r.cr).n;if(r.of)return'🎅 Наряд «Дед Мороз»';if(r.res)return RES_KINDS[r.res].e+' '+RES_KINDS[r.res].n;return'?'}
+function ssnAdd(n){if(!seasonOn()||visiting||DEMO)return;const S=ssn(),before=ssnLv();S.pts+=Math.round(n*(isVip()?1.5:1));
+  if(ssnLv()>before)setTimeout(()=>{sparkle(P.x,P.y-20,'❄️');toast(`❄️ Уровень сезона ${ssnLv()}! Забери награду в 🎁`)},1400);updateBadge()}
+function ssnClaim(lv,gold){const S=ssn(),k=gold?'g':'f';if(lv>ssnLv()||S[k].includes(lv)||(gold&&!S.gold))return;const r=SREW[lv-1][gold?1:0];
+  if(r.res){const j=vFreeLot();if(j<0){toast('Нужно свободное место в доме в деревне 🏘️');return}addResident(j,r.res)}
+  coins+=r.c||0;wood+=r.w||0;stone+=r.s||0;if(r.en)energy=maxEn();if(r.r)prem.rainbow=(prem.rainbow||0)+r.r;
+  if(r.pk){prem.seeds=prem.seeds||{};prem.seeds[r.pk]=(prem.seeds[r.pk]||0)+r.n}if(r.cr)prem.credits[r.cr]=(prem.credits[r.cr]||0)+1;
+  if(r.of){if(!prem.outfits.includes(r.of))prem.outfits.push(r.of);prem.outfit=r.of}
+  S[k].push(lv);haptic('ok');sparkle(P.x,P.y-20,'❄️');toast('❄️ '+rewLabel(r)+(r.cr?' — поставь в 🔨 Стройке':''));renderBar();renderHud();save(true);renderDaily()}
+const ssnReady=()=>{if(!seasonOn())return 0;const S=ssn(),L=ssnLv();let n=0;for(let i=1;i<=L;i++){if(!S.f.includes(i))n++;if(S.gold&&!S.g.includes(i))n++}return n};
+
 function genOrder(){const v=VILL[Math.floor(Math.random()*VILL.length)],items=[];
   const crops=SEEDS.filter(s=>s.lv<=level&&BASIC(s)),pick=a=>a.splice(Math.floor(Math.random()*a.length),1)[0];
   const nc=Math.random()<.5?1:2,cs=crops.slice();for(let i=0;i<nc&&cs.length;i++){const s=pick(cs);items.push({t:'crop',e:s.e,n:2+Math.floor(Math.random()*(2+level/3)),p:s.p})}
   if(Math.random()<.6){const g=orderGoods(),k=g[Math.floor(Math.random()*g.length)];items.push({t:'inv',k,n:1+Math.floor(Math.random()*(GOODS[k].p>150?1:3)),p:GOODS[k].p})}
   const val=items.reduce((s,x)=>s+x.p*x.n,0);return{a:v[0],who:v[1],items,c:Math.round(val*1.7/10)*10+40,xp:8+items.length*3}}
-function orders(){const O=prem.orders||(prem.orders=[null,null,null]);for(let i=0;i<3;i++){const o=O[i];if(!o||(o.wait&&o.wait<=Date.now()))O[i]=genOrder()}return O}
+const nOrd=()=>isVip()?4:3;
+function orders(){const O=prem.orders||(prem.orders=[null,null,null]);for(let i=0;i<nOrd();i++){const o=O[i];if(!o||(o.wait&&o.wait<=Date.now()))O[i]=genOrder()}return O}
 const haveItem=x=>x.t==='crop'?basket.filter(b=>b.e===x.e).length:(inv[x.k]||0);
 const canDeliver=o=>o&&!o.wait&&o.items.every(x=>haveItem(x)>=x.n);
 function deliver(i){const O=orders(),o=O[i];if(!canDeliver(o))return;
   for(const x of o.items){if(x.t==='inv')addInv(x.k,-x.n);else{let n=x.n;basket=basket.filter(b=>!(b.e===x.e&&n-->0))}}
-  coins+=o.c;addXp(o.xp);haptic('ok');sparkle(P.x,P.y-20,'💌');toast(`${o.a} ${o.who}: спасибо! +${o.c} 🪙`);O[i]={wait:Date.now()+ORDER_WAIT};qev('order');renderHud();save(true);renderDaily()}
+  coins+=o.c;addXp(o.xp);haptic('ok');sparkle(P.x,P.y-20,'💌');toast(`${o.a} ${o.who}: спасибо! +${o.c} 🪙`);O[i]={wait:Date.now()+ORDER_WAIT};qev('order');ssnAdd(6);renderHud();save(true);renderDaily()}
 function skipOrder(i){const O=orders();O[i]={wait:Date.now()+2*60e3};save();renderDaily()}
-function updateBadge(){const b=$('dailyBadge');if(!b)return;const n=(dailyState().can?1:0)+quests().list.filter(q=>q.have>=q.n&&!q.claimed).length+orders().filter(canDeliver).length;
+function updateBadge(){const b=$('dailyBadge');if(!b)return;const n=(dailyState().can?1:0)+quests().list.filter(q=>q.have>=q.n&&!q.claimed).length+orders().slice(0,nOrd()).filter(canDeliver).length+ssnReady();
   b.textContent=n;b.style.display=n?'block':'none'}
 
 let dailyTab='gift';
 function openDaily(tab){if(visiting)return;if(tab)dailyTab=tab;renderDaily();$('mDaily').classList.add('show')}
 function renderDaily(){const B=$('dailyBody');if(!B)return;updateBadge();
-  $('dailyTabs').innerHTML=[['gift','🎁 Подарок'],['quests','📋 Задания'],['orders','🧑‍🌾 Заказы']].map(([k,n])=>`<button class="${k===dailyTab?'on':''}" data-k="${k}">${n}</button>`).join('');
+  $('dailyTabs').innerHTML=[['gift','🎁 Подарок'],['quests','📋 Задания'],['orders','🧑‍🌾 Заказы'],...(seasonOn()?[['season','❄️ Сезон'+(ssnReady()?' •':'')]]:[])].map(([k,n])=>`<button class="${k===dailyTab?'on':''}" data-k="${k}">${n}</button>`).join('');
   $('dailyTabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{dailyTab=b.dataset.k;renderDaily()});
   if(dailyTab==='gift'){const s=dailyState(),cur=s.can?s.next:s.D.streak;
     B.innerHTML=`<p>Заходи каждый день — подарки растут! Пропустишь день — серия начнётся заново.</p>
@@ -1505,8 +1571,17 @@ function renderDaily(){const B=$('dailyBody');if(!B)return;updateBadge();
         ${q.claimed?'<span class="sc">✓</span>':`<button class="btn ${ok?'gold':''}" ${ok?'':'disabled style="opacity:.55"'} data-q="${i}">+${qReward()} 🪙</button>`}</div>`}).join('')+
       `<div class="row"><span class="ic">🏆</span><div><b>Сундук дня</b><span>${Q.bonus?'Получен! Завтра новые задания':'Выполни все 3 задания'}</span></div><span class="sc">${Q.list.filter(q=>q.claimed).length}/3</span></div>`;
     B.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>claimQuest(+b.dataset.q))}
-  else{const O=orders();
-    B.innerHTML=`<p>Жители деревни платят больше, чем лавка. Овощи бери из корзины 🧺, продукты — со склада 📦.</p>`+O.map((o,i)=>{
+  else if(dailyTab==='season'){const S=ssn(),L=ssnLv(),days=Math.max(0,Math.ceil((SEASON.end-Date.now())/864e5)),into=S.pts-L*SEASON.per;
+    B.innerHTML=`<p><b>❄️ ${SEASON.n}</b> · осталось ${days} дн. Снежинки ❄️ дают задания, заказы и подарок дня${isVip()?' (у тебя ×1.5 👑)':''}.</p>
+      <div class="row"><span class="ic">❄️</span><div><b>Уровень ${L} из ${SREW.length}</b><span>${L>=SREW.length?'Сезон пройден! 🎉':`${into} / ${SEASON.per} до следующего`}</span><div class="pbar"><i style="width:${L>=SREW.length?100:Math.round(into/SEASON.per*100)}%"></i></div></div></div>
+      ${S.gold?'':`<div class="row hot"><span class="ic">✨</span><div><b>Зимний пропуск</b><span>Открой золотую линейку: наряд «Дед Мороз», ёлка, лунные розы, Королева</span></div><button class="btn gold" id="passBuy">⭐ 75</button></div>`}
+      <div class="ssnh"><span>ур.</span><span>Бесплатно</span><span>✨ Золото</span></div>`+
+      SREW.map(([f,g],i)=>{const lv=i+1,cell=(r,gold)=>{const got=S[gold?'g':'f'].includes(lv),ok=lv<=L&&!got&&(!gold||S.gold);
+        return`<div class="rw${gold?' g':''}${got?' done':''}${ok?' ok':''}${gold&&!S.gold?' lock':''}" ${ok?`data-sc="${lv}${gold?'g':'f'}"`:''}>${rewLabel(r)}${got?'<i>✓ получено</i>':ok?'<i>забрать</i>':gold&&!S.gold?'<i>🔒</i>':''}</div>`};
+        return`<div class="ssn"><b>${lv}</b>${cell(f,0)}${cell(g,1)}</div>`}).join('');
+    B.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{const v=b.dataset.sc;ssnClaim(parseInt(v),v.endsWith('g'))});if($('passBuy'))$('passBuy').onclick=()=>buy('pass_winter')}
+  else{const O=orders().slice(0,nOrd());
+    B.innerHTML=`<p>Жители деревни платят больше, чем лавка. Овощи бери из корзины 🧺, продукты — со склада 📦.${isVip()?'':' <b>Фермер+</b> 👑 открывает 4-й заказ.'}</p>`+O.map((o,i)=>{
       if(o.wait){const m=Math.max(1,Math.ceil((o.wait-Date.now())/60e3));return`<div class="row"><span class="ic">⏳</span><div><b>Новый заказ скоро</b><span>Через ${m} мин.</span></div></div>`}
       const ok=canDeliver(o);
       return`<div class="row ord"><span class="ic">${o.a}</span><div><b>${o.who}</b><span class="its">${o.items.map(x=>{const h=haveItem(x),e=x.t==='crop'?x.e:GOODS[x.k].e;return`<em class="${h>=x.n?'ok':''}">${e} ${Math.min(h,x.n)}/${x.n}</em>`}).join(' ')}</span></div>
@@ -1528,12 +1603,14 @@ function farmSnap(){return JSON.stringify({v:1,houseLv,land,decor:decor.slice(0,
   plots:plots.map(p=>({own:p.own,lv:p.lv,s:p.s?SEEDS.indexOf(p.s):null,st:p.st,g:+p.g.toFixed(2),wet:p.wet}))})}
 let lastSync='';
 let lastBackup=0;
-async function syncSocial(force){if(!TG||DEMO||visiting||!ready)return;const snap=farmSnap(),key=beauty()+'|'+level+'|'+snap;
+async function syncSocial(force){if(!TG||DEMO||visiting||!ready)return;const snap=farmSnap(),key=beauty()+'|'+level+'|'+isVip()+'|'+snap;
   let bk=null;try{bk=JSON.parse(localStorage.getItem(SAVE)||'null')}catch(e){}const sendSave=bk&&bk.ts&&bk.ts!==lastBackup;
   if(!force&&key===lastSync&&!sendSave)return;
-  try{const r=await soc('sync',Object.assign({beauty:beauty(),level,snap},sendSave?{save:ascii(JSON.stringify(bk)),saveTs:bk.ts}:{}));lastSync=key;if(sendSave)lastBackup=bk.ts;
+  try{const r=await soc('sync',Object.assign({beauty:beauty(),level,snap,vip:isVip()?1:0},sendSave?{save:ascii(JSON.stringify(bk)),saveTs:bk.ts}:{}));lastSync=key;if(sendSave)lastBackup=bk.ts;
     if(r.newbieGift){coins+=500;prem.credits.sak=(prem.credits.sak||0)+1;setTimeout(()=>{sparkle(P.x,P.y-20,'🎁');toast(`🎁 Подарок от ${r.inviter}: 500 🪙 и 🌸 сакура!`)},1500)}
     if(r.refRewards){coins+=1000*r.refRewards;prem.credits.sak=(prem.credits.sak||0)+r.refRewards;setTimeout(()=>toast(`👥 Друг вырос до 3 уровня! +${1000*r.refRewards} 🪙 и 🌸`),3500)}
+    if(r.gifts&&r.gifts.length)r.gifts.forEach((g,i)=>setTimeout(()=>{grant(g.item);const it=giftItem(g.item);
+      setTimeout(()=>toast(`🎁 ${g.from_name} подарил(а) тебе: ${it?it.e+' '+it.n:'подарок'}!`),600)},2500+i*3000));
     if(r.newLikes)setTimeout(()=>toast(`❤️ Твой огород лайкнули: ${r.newLikes}`),5500);
     if(r.newbieGift||r.refRewards){renderHud();save(true)}}catch(e){}}
 setTimeout(()=>syncSocial(true),6000);setInterval(syncSocial,45000);
@@ -1551,7 +1628,7 @@ async function renderTop(){const R=$('rank');
     $('myRank').textContent=d.rank?`Ты на ${d.rank} месте из ${d.total}`:'';
     if(!d.rows.length){R.innerHTML=topScope==='friends'?'<p>Пока нет друзей в игре. Позови их — оба получите подарки!</p>':'<p>Пока пусто</p>';return}
     R.innerHTML=d.rows.map((r,i)=>`<div class="row${r.me?' me':''}"><span class="pl">${['🥇','🥈','🥉'][i]||i+1}</span><span class="ic">${r.me?'🧑‍🌾':avatarOf(r)}</span>
-      <div><b>${esc(r.name)}${r.me?' (ты)':''}</b><span>Ур. ${r.level} · ❤️ ${r.likes||0}</span></div><span class="sc">✨ ${r.beauty}</span>${r.me?'':`<button class="btn blue" data-v="${r.id}">В гости</button>`}</div>`).join('');
+      <div><b>${esc(r.name)}${r.vip?' 👑':''}${r.me?' (ты)':''}</b><span>Ур. ${r.level} · ❤️ ${r.likes||0}</span></div><span class="sc">✨ ${r.beauty}</span>${r.me?'':`<button class="btn blue" data-v="${r.id}">В гости</button>`}</div>`).join('');
     R.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{$('mTop').classList.remove('show');visitFarm(b.dataset.v)})}
   catch(e){R.innerHTML=`<p>😕 ${esc(e.message)}</p>`}}
 $('beautyBtn').onclick=openTop;
@@ -1561,10 +1638,17 @@ async function openFriends(){if(visiting)return;$('mFriend').classList.add('show
   if(!TG){B.innerHTML='<p>Друзья работают, когда игра открыта в Telegram.</p>';return}
   B.innerHTML='<p>Загрузка…</p>';
   try{const d=await soc('friends');
-    B.innerHTML=`<p>Приглашено друзей: <b>${d.invited}</b></p>`+(d.friends.length?d.friends.map(f=>`<div class="row"><span class="ic">${avatarOf(f)}</span><div><b>${esc(f.name)}${f.invited?' <span class="tag">твой друг</span>':''}</b><span>Ур. ${f.level} · ✨ ${f.beauty}</span></div><button class="btn blue" data-v="${f.id}">В гости</button></div>`).join('')
+    B.innerHTML=`<p>Приглашено друзей: <b>${d.invited}</b></p>`+(d.friends.length?d.friends.map(f=>`<div class="row"><span class="ic">${avatarOf(f)}</span><div><b>${esc(f.name)}${f.invited?' <span class="tag">твой друг</span>':''}</b><span>Ур. ${f.level} · ✨ ${f.beauty}</span></div><button class="btn gold" data-gift="${f.id}" data-n="${esc(f.name)}">🎁</button><button class="btn blue" data-v="${f.id}">В гости</button></div>`).join('')
       :'<p>Друзей пока нет. Отправь ссылку — друг сразу появится здесь.</p>');
-    B.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{$('mFriend').classList.remove('show');visitFarm(b.dataset.v)})}
+    B.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{$('mFriend').classList.remove('show');visitFarm(b.dataset.v)});
+    B.querySelectorAll('[data-gift]').forEach(b=>b.onclick=()=>openGift(b.dataset.gift,b.dataset.n))}
   catch(e){B.innerHTML=`<p>😕 ${esc(e.message)}</p>`}}
+const GIFTABLE=['coins_s','decor_sak','decor_fount','pack_moon','rainbow5','ny_set'];
+const giftItem=k=>k==='pack_moon'?{id:k,e:'🌹',n:'Лунная роза ×5',d:'Уникальные семена, 800 🪙 за урожай',st:20}:SHOP.find(x=>x.id===k);
+function openGift(id,name){$('giftWho').textContent=`Для: ${name}. Подарок придёт, когда друг зайдёт в игру, а бот сразу пришлёт ему сообщение.`;
+  const its=GIFTABLE.map(giftItem).filter(it=>it&&!(it.until&&utcDay()>=it.until));
+  $('giftList').innerHTML=its.map(it=>`<div class="row"><span class="ic">${it.e}</span><div><b>${it.n}</b><span>${it.d}</span></div><button class="btn gold" data-gb="${it.id}">⭐ ${it.st}</button></div>`).join('');
+  $('giftList').querySelectorAll('[data-gb]').forEach(b=>b.onclick=()=>buy(b.dataset.gb,{to:id}));$('mFriend').classList.remove('show');$('mGift').classList.add('show')}
 $('inviteBtn').onclick=()=>{if(!TG)return toast('Открой игру в Telegram');shareLink(inviteLink(),'Го фармить со мной в Грядке 🌱 По ссылке тебе сразу подарок: 500 монет и сакура!')};
 
 // visiting: the friend's farm is shown in place of yours; your own game is stashed and nothing is saved meanwhile

@@ -13,6 +13,20 @@ const WELCOME = `🌱 <b>Добро пожаловать на Грядку!</b>
 Жми «Играть» 👇`;
 
 // Shop catalog: the server is the source of truth for prices (in Telegram Stars).
+// gifts a player can buy for a friend (granted when the friend next opens the game)
+export const GIFTABLE = ['coins_s', 'decor_sak', 'decor_fount', 'pack_moon', 'rainbow5', 'ny_set'];
+// the "deal of the day": one item at half price, the same for everyone, changes at 00:00 UTC
+export const DEAL_POOL = ['coins_l', 'res_l', 'fert', 'rod_gold', 'outfit_gold', 'decor_fount', 'gold_pig', 'pack_moon', 'ani_peac', 'rod_carbon'];
+export function hashStr(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
+export const utcDay = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+export const dealOf = (d = utcDay()) => DEAL_POOL[hashStr('deal' + d) % DEAL_POOL.length];
+export const half = p => Math.ceil(p / 2);
+// a price is valid if it is the full price or today's (or, around midnight, yesterday's) deal price
+export function priceOk(id, p, now = Date.now()) {
+  const it = CATALOG[id]; if (!it) return false;
+  if (p === it.price) return true;
+  return p === half(it.price) && [utcDay(now), utcDay(now - DAY)].some(d => dealOf(d) === id);
+}
 export const CATALOG = {
   starter:      { title: 'Набор новичка',        desc: '1500 монет, 20 брёвен, 10 камней, полная энергия и 3 радужных семени', price: 25 },
   spring:       { title: 'Набор «Весна»',         desc: 'Сакура, персиковое дерево и фонтан для участка', price: 40 },
@@ -46,12 +60,15 @@ export const CATALOG = {
   vrush:        { title: 'Быстрая стройка',       desc: 'Мгновенно завершить стройку дома в деревне', price: 5 },
   vres_fairy:   { title: 'Жительница: Фея',       desc: 'Урожай растёт на 10% быстрее, +20 красоты', price: 25 },
   vres_wizard:  { title: 'Житель: Волшебник',     desc: 'Платит ренту 150 монет в час', price: 40 },
-  vres_queen:   { title: 'Жительница: Королева',  desc: '+100 красоты и +10% опыта', price: 75 },
+  vres_queen:   { title: 'Жительница: Королева',  desc: '+30 красоты и +10% опыта', price: 75 },
   pen_up:       { title: 'Расширение загона',     desc: '+3 места в свинарнике или загоне на пастбище', price: 15 },
   pack_crystal: { title: 'Кристальная ягода ×5',  desc: 'Уникальные семена, 400 монет за урожай', price: 10 },
   pack_moon:    { title: 'Лунная роза ×5',        desc: 'Уникальные семена, 800 монет за урожай', price: 20 },
+  fish_refill:  { title: 'Полный водоём',         desc: 'Рыба сразу возвращается во все водоёмы', price: 3 },
+  ny_set:       { title: 'Новогодний набор',      desc: 'Ёлка, снеговик, наряд «Дед Мороз», 5000 монет и 3 радужных семени', price: 49, until: '2027-01-16' },
+  pass_winter:  { title: 'Зимний пропуск',        desc: 'Золотая линейка наград Зимнего сезона: наряд, ёлка, редкие семена, Фея и монеты', price: 75, until: '2027-02-01' },
   streak:       { title: 'Спасти серию подарков', desc: 'Пропущенный день не обнулит серию ежедневных подарков', price: 5 },
-  vip:          { title: 'VIP-фермер на 30 дней', desc: 'Энергия 50 и вдвое быстрее, корзина +4, корона в рейтинге, ежедневный подарок', price: 150 },
+  vip:          { title: 'Фермер+ на 30 дней', desc: 'Энергия 50 и вдвое быстрее, корзина +4, корона в рейтинге, ежедневный подарок', price: 150 },
 };
 
 // Verify Telegram WebApp initData (https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app)
@@ -179,6 +196,8 @@ export class Stats {
     this.sql.exec('CREATE TABLE IF NOT EXISTS friends(a TEXT, b TEXT, at INTEGER, PRIMARY KEY(a, b))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS likes(day TEXT, src TEXT, dst TEXT, PRIMARY KEY(day, src, dst))');
     for (const c of ['save TEXT', 'save_ts INTEGER DEFAULT 0']) { try { this.sql.exec('ALTER TABLE farms ADD COLUMN ' + c); } catch {} }
+    try { this.sql.exec('ALTER TABLE farms ADD COLUMN vip INTEGER DEFAULT 0'); } catch {}
+    this.sql.exec('CREATE TABLE IF NOT EXISTS gifts(charge TEXT PRIMARY KEY, to_id TEXT, from_id TEXT, from_name TEXT, item TEXT, at INTEGER, claimed INTEGER DEFAULT 0)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS refs(uid TEXT PRIMARY KEY, referrer TEXT, at INTEGER, gift_new INTEGER DEFAULT 0, paid_ref INTEGER DEFAULT 0)');
   }
   befriend(a, b) {
@@ -204,7 +223,10 @@ export class Stats {
         this.sql.exec('INSERT OR IGNORE INTO refs(uid, referrer, at) VALUES(?,?,?)', me, m[1], Date.now());
         this.befriend(me, m[1]);
       }
-      const out = { ok: true, newbieGift: false, refRewards: 0, newLikes: 0 };
+      this.sql.exec('UPDATE farms SET vip=? WHERE id=?', b.vip ? 1 : 0, me);
+      const out = { ok: true, newbieGift: false, refRewards: 0, newLikes: 0, gifts: [] };
+      out.gifts = this.rows('SELECT charge, from_name, item FROM gifts WHERE to_id=? AND claimed=0 ORDER BY at LIMIT 20', me);
+      for (const g of out.gifts) this.sql.exec('UPDATE gifts SET claimed=1 WHERE charge=?', g.charge);
       const mine = this.one('SELECT * FROM refs WHERE uid=?', me);
       if (mine.uid && !mine.gift_new) {
         this.sql.exec('UPDATE refs SET gift_new=1 WHERE uid=?', me);
@@ -224,7 +246,7 @@ export class Stats {
       return { save: f.save || null, ts: f.save_ts || 0 };
     }
     if (b.op === 's_top') {
-      const cols = 'f.id, f.name, f.beauty, f.level, f.likes';
+      const cols = 'f.id, f.name, f.beauty, f.level, f.likes, f.vip';
       const rows = b.scope === 'friends'
         ? this.rows(`SELECT ${cols} FROM farms f WHERE f.id=? OR f.id IN (SELECT b FROM friends WHERE a=?) ORDER BY f.beauty DESC LIMIT 100`, me, me)
         : this.rows(`SELECT ${cols} FROM farms f WHERE f.updated>? ORDER BY f.beauty DESC LIMIT 50`, Date.now() - 30 * DAY);
@@ -251,9 +273,10 @@ export class Stats {
       this.sql.exec('UPDATE farms SET likes=likes+1 WHERE id=?', id);
       return { ok: true, fresh: true, rewarded: n < 10 };
     }
+    if (b.op === 's_exists') return { ok: !!this.one('SELECT id FROM farms WHERE id=?', String(b.id || '')).id };
     if (b.op === 's_friends') {
       return {
-        friends: this.rows(`SELECT f.id, f.name, f.beauty, f.level, (SELECT 1 FROM refs r WHERE r.uid=f.id AND r.referrer=?) invited
+        friends: this.rows(`SELECT f.id, f.name, f.beauty, f.level, f.vip, (SELECT 1 FROM refs r WHERE r.uid=f.id AND r.referrer=?) invited
           FROM farms f WHERE f.id IN (SELECT b FROM friends WHERE a=?) ORDER BY f.beauty DESC LIMIT 100`, me, me),
         invited: this.one('SELECT COUNT(*) n FROM refs WHERE referrer=?', me).n || 0,
       };
@@ -281,6 +304,8 @@ export class Stats {
     if (b.op === 'pay') {
       this.touch(b.user, 'pay');
       this.sql.exec('INSERT OR IGNORE INTO payments(charge, uid, item, stars, at) VALUES(?,?,?,?,?)', String(b.charge), String(b.user.id), String(b.item), b.stars | 0, Date.now());
+      if (b.to) this.sql.exec('INSERT OR IGNORE INTO gifts(charge, to_id, from_id, from_name, item, at) VALUES(?,?,?,?,?,?)',
+        String(b.charge), String(b.to), String(b.user.id), String(b.user.first_name || 'Друг').slice(0, 32), String(b.item), Date.now());
       return { ok: true };
     }
     if (b.op === 'refunded') { this.sql.exec('UPDATE payments SET refunded=1 WHERE charge=?', String(b.charge)); return { ok: true }; }
@@ -358,9 +383,8 @@ function keyboard(gameUrl, botName) {
 async function handleUpdate(update, env, origin) {
   if (update.pre_checkout_query) {
     const q = update.pre_checkout_query;
-    let id = null; try { id = JSON.parse(q.invoice_payload).id; } catch {}
-    const item = CATALOG[id];
-    await tg(env, 'answerPreCheckoutQuery', item && item.price === q.total_amount
+    let pl = {}; try { pl = JSON.parse(q.invoice_payload) || {}; } catch {}
+    await tg(env, 'answerPreCheckoutQuery', priceOk(pl.id, q.total_amount)
       ? { pre_checkout_query_id: q.id, ok: true }
       : { pre_checkout_query_id: q.id, ok: false, error_message: 'Товар не найден, попробуй ещё раз из игры' });
     return;
@@ -370,10 +394,16 @@ async function handleUpdate(update, env, origin) {
   const botName = env.BOT_USERNAME || 'GryadkaGame_bot';
   if (msg.successful_payment) {
     const sp = msg.successful_payment;
-    let id = null; try { id = JSON.parse(sp.invoice_payload).id; } catch {}
-    await stat(env, { op: 'pay', user: msg.from || { id: msg.chat.id }, item: id || '?', stars: sp.total_amount, charge: sp.telegram_payment_charge_id });
+    let pl = {}; try { pl = JSON.parse(sp.invoice_payload) || {}; } catch {}
+    const id = pl.id, to = pl.to ? String(pl.to) : null, from = msg.from || { id: msg.chat.id };
+    await stat(env, { op: 'pay', user: from, item: id || '?', stars: sp.total_amount, charge: sp.telegram_payment_charge_id, to });
     const item = CATALOG[id];
-    await tg(env, 'sendMessage', { chat_id: msg.chat.id, text: `✨ Спасибо за покупку${item ? ` «${item.title}»` : ''}! Она уже в игре.`, reply_markup: keyboard(origin + '/', botName) });
+    if (to) {
+      await tg(env, 'sendMessage', { chat_id: msg.chat.id, text: `🎁 Подарок${item ? ` «${item.title}»` : ''} отправлен! Друг получит его, когда зайдёт в игру.`, reply_markup: keyboard(origin + '/', botName) });
+      try { await tg(env, 'sendMessage', { chat_id: Number(to), text: `🎁 ${String(from.first_name || 'Друг').slice(0, 32)} прислал(а) тебе подарок${item ? ` «${item.title}»` : ''}! Заходи забрать 👇`, reply_markup: keyboard(origin + '/', botName) }); } catch {}
+    } else {
+      await tg(env, 'sendMessage', { chat_id: msg.chat.id, text: `✨ Спасибо за покупку${item ? ` «${item.title}»` : ''}! Она уже в игре.`, reply_markup: keyboard(origin + '/', botName) });
+    }
     return;
   }
   const text = (msg.text || '').trim();
@@ -428,10 +458,20 @@ export default {
       if (!item) return json({ error: 'Нет такого товара' }, 404);
       const user = await checkInitData(body.initData, env.BOT_TOKEN);
       if (!user) return json({ error: 'Открой игру через Telegram' }, 401);
+      if (item.until && utcDay() >= item.until) return json({ error: 'Это предложение уже закончилось' }, 410);
+      const deal = !!body.deal && dealOf() === body.id;
+      const price = deal ? half(item.price) : item.price;
+      let to = null;
+      if (body.to != null) {
+        to = String(body.to);
+        if (!GIFTABLE.includes(body.id) || !/^\d{1,15}$/.test(to) || to === String(user.id)) return json({ error: 'Это нельзя подарить' }, 400);
+        const f = await stat(env, { op: 's_exists', user, id: to });
+        if (!f || !f.ok) return json({ error: 'Друг ещё не открывал игру' }, 404);
+      }
       const inv = {
-        title: item.title, description: item.desc,
-        payload: JSON.stringify({ id: body.id, u: user.id }),
-        provider_token: '', currency: 'XTR', prices: [{ label: item.title, amount: item.price }],
+        title: to ? '🎁 ' + item.title + ' в подарок' : item.title, description: item.desc,
+        payload: JSON.stringify(to ? { id: body.id, u: user.id, p: price, to } : { id: body.id, u: user.id, p: price }),
+        provider_token: '', currency: 'XTR', prices: [{ label: item.title, amount: price }],
       };
       const r = await tg(env, 'createInvoiceLink', inv);
       return r.ok ? json({ link: r.result }) : json({ error: r.description || 'Telegram error' }, 502);
