@@ -45,6 +45,7 @@
   .it i{display:block;font-style:normal;font-size:10px;color:#8a5cff;font-weight:800}
   .hint{text-align:center;font-size:12px;color:#666;padding-top:6px}
   .toast{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:#222e;color:#fff;padding:9px 14px;border-radius:14px;font-size:13px;font-weight:700;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap;z-index:5}
+  #wxBar{position:absolute;left:50%;top:124px;transform:translateX(-50%);background:#1d3c5ce6;color:#fff;padding:5px 12px;border-radius:12px;font-size:13px;font-weight:800;z-index:4;pointer-events:none;white-space:nowrap;box-shadow:0 2px 0 #0004}
   .toast.long{white-space:normal;width:86%;text-align:center}
   .toast.show{opacity:1}
   .res{position:absolute;top:46px;left:10px;display:flex;gap:5px;pointer-events:none}
@@ -135,6 +136,7 @@
     <div class="chip st" id="starBtn">🛒⭐</div>
   </div>
   <div class="res"><div class="chip">🪵 <span id="wood">0</span></div><div class="chip">🪨 <span id="stone">0</span></div><div class="chip en" id="enBtn">⚡ <span id="energy">30</span></div><div class="chip st" id="barnBtn">📦 <span id="invN">0</span></div><div class="chip dl" id="dailyBtn">📋<b id="dailyBadge"></b></div><div class="chip" id="wxBtn">☀️</div></div>
+  <div id="wxBar" style="display:none"></div>
   <button class="rush" id="rush">⏩ Вырастить всё · ⭐ 3</button>
   <div id="farmUi">
     <div class="can" id="canBox">🪣 <div class="drops" id="drops"></div></div>
@@ -793,13 +795,19 @@ const WX_SLOT=12*60e3;
 function wxRaw(slot,winter){const r=hashStr('wx'+slot)%100;
   if(r<3)return'rainbow';if(r<5)return'storm';if(winter){if(r<25)return'snow';if(r<29)return'rain'}else if(r<11)return'rain';return'sun'}
 // rain never comes twice in a row: after a wet slot the sky clears
+// special weather lasts only the first WX_LEN of its 12-minute slot, then the sun comes back
+const WX_LEN=2*60e3;
 function wxAt(t_){const slot=Math.floor(t_/WX_SLOT),m=new Date(t_).getMonth(),winter=m===11||m<2,w=wxRaw(slot,winter),wet=x=>x==='rain'||x==='storm';
-  return wet(w)&&wet(wxRaw(slot-1,winter))?'sun':w}
+  if(t_%WX_SLOT>=WX_LEN)return'sun';return wet(w)&&wet(wxRaw(slot-1,winter))?'sun':w}
 let wx=wxAt(Date.now()),wxFlash=0,snowF=[],wxSeen='';
-const wxLeft=()=>WX_SLOT-Date.now()%WX_SLOT;
-function wxInfo(){const w=WX[wx],nx=WX[wxAt(Date.now()+wxLeft()+1000)];toast(`${w.e} ${w.n}: ${w.d} · дальше ${nx.e} через ${Math.ceil(wxLeft()/60e3)} мин`)}
+// time until the weather changes (special weather ends, or the next special weather starts)
+function wxLeft(){const now=Date.now(),cur=wxAt(now);if(cur!=='sun')return WX_LEN-now%WX_SLOT;
+  for(let i=1;i<200;i++){const t0=(Math.floor(now/WX_SLOT)+i)*WX_SLOT;if(wxAt(t0)!=='sun')return t0-now}return WX_SLOT}
+const mmss=ms=>{const s_=Math.max(0,Math.ceil(ms/1000));return Math.floor(s_/60)+':'+String(s_%60).padStart(2,'0')};
+function wxInfo(){const w=WX[wx],l=wxLeft(),nx=WX[wxAt(Date.now()+l+1000)];toast(wx==='sun'?`${w.e} ${w.n}. Следующая погода: ${nx.e} ${nx.n} через ${mmss(l)}`:`${w.e} ${w.n}: ${w.d} · ещё ${mmss(l)}`)}
 function updateWeather(dt){const nw=wxAt(Date.now());if(nw!==wx){wx=nw;if(!DEMO&&!visiting)toast(`${WX[wx].e} ${WX[wx].n}! ${WX[wx].s}`);if(wx!=='snow')snowF=[]}
   $('wxBtn').textContent=WX[wx].e;
+  {const b=$('wxBar'),on=wx!=='sun'&&!visiting&&!DEMO;b.style.display=on?'':'none';if(on)b.textContent=`${WX[wx].e} ${WX[wx].n} · ${mmss(wxLeft())}`}
   if(visiting||DEMO)return;
   if(wx==='rain'||wx==='storm'){for(const p of plots)if(p.own&&p.s&&p.st<3)p.wet=true;if(!prem.goldCan&&water<wcap()&&Math.random()<dt/3){water++;renderHud()}}
   if(wx==='storm'){if(Math.random()<dt/9)wxFlash=.35;if(scene==='farm'&&Math.random()<dt/9){const c=plots.filter(p=>p.own&&p.s&&!p.bug);if(c.length)c[Math.floor(Math.random()*c.length)].bug=true}}
