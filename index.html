@@ -292,7 +292,7 @@ const RODS=[{n:'Простая удочка',e:'🎣',win:.8,luck:1,fast:1,d:'Е
   {n:'Бамбуковая удочка',e:'🎋',c:400,w:5,win:1,luck:1.6,fast:.85,d:'Окно подсечки шире, редкая рыба ×1.6'},
   {n:'Карбоновая удочка',e:'🎣',st:25,win:1.2,luck:2.5,fast:.7,d:'Клюёт быстрее, редкая рыба ×2.5'},
   {n:'Золотая удочка',e:'✨',st:60,win:1.4,luck:4,fast:.5,d:'Клюёт вдвое быстрее, редкая рыба ×4'}];
-const FISH_MAX=8,FISH_REGEN=60; // рыбы в водоёме и секунд на одну новую
+const FISH_MAX=10,FISH_REGEN=20; // рыбы в водоёме и секунд на одну новую
 function fishLeft(w){const S=prem.fishStock||(prem.fishStock={});const o=S[w]||(S[w]={n:FISH_MAX,at:Date.now()});
   const add=Math.floor((Date.now()-o.at)/1000/FISH_REGEN);if(add>0){o.n=Math.min(FISH_MAX,o.n+add);o.at=o.n>=FISH_MAX?Date.now():o.at+add*FISH_REGEN*1000}return o}
 const SAVE='gryadka_v5';
@@ -302,6 +302,7 @@ const TROUGH={x:PEN.x+70,y:PEN.y+44};
 const WELL={x:600,y:300},STALL={x:420,y:920},HOUSE={x:150,y:220},GATE={x:WW-40,y:660},MAIL={x:250,y:300},POND={x:610,y:1040};
 
 let visiting=null;
+const PET_CAP=3; // максимум зверей одного вида на ферме (объявлено до загрузки сохранения)
 let wood=DEMO?16:0,stone=DEMO?8:0,energy=30,houseLv=1,pets=[],scene='farm';
 // paid stuff: vip end time, outfits, golden can, fertilizer end time, rainbow seeds, decor credits, starter pack
 let prem={vipUntil:0,outfit:'',outfits:[],goldCan:false,fertUntil:0,rainbow:0,credits:{},starter:0,starterAt:0,gift:''};
@@ -324,25 +325,52 @@ function newPig(adult,hungry){return{x:PEN.x+rnd(60,PEN.w-40),y:PEN.y+rnd(90,PEN
 const TG=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData?Telegram.WebApp:null;
 const TGU=TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user||null;
 const CLOUD=TG&&TG.CloudStorage&&TG.isVersionAtLeast&&TG.isVersionAtLeast('6.9')?TG.CloudStorage:null;
-const CK=['g0','g1','g2','g3','g4','g5','g6','g7','g8','g9'];
-function applySave(d){
-  ({coins,water,decor,xp,level}=d);wood=d.wood||0;stone=d.stone||0;energy=d.energy??30;prem=Object.assign(prem,d.prem||{});inv=d.inv||{};tools=Object.assign({axe:0,pick:0,shovel:0,can:0},d.tools||{});land=d.land||[];rod=d.rod||0;drops=d.drops||[];
-  herd=(d.herd||[]).filter(a=>KINDS[a.k]).map(a=>Object.assign(newAni(a.k,a.adult),a));houseLv=d.houseLv||1;pets=capPets(d.pets||[]).map(p=>Object.assign({x:560,y:800,tx:0,ty:0,walk:0,face:1},p));d.plots.forEach((p,i)=>Object.assign(plots[i],p,{s:p.s==null?null:SEEDS[p.s]}));
-  pigs=d.pigs.map(p=>Object.assign(newPig(p.adult,true),p));basket=d.basket||[]}
-function load(){if(DEMO)return;let loc=null;try{loc=JSON.parse(localStorage.getItem(SAVE));if(loc)applySave(loc)}catch(e){}
-  if(CLOUD)try{CLOUD.getItems(CK,(err,v)=>{if(err||!v||!v.g0)return;try{const d=JSON.parse(CK.map(k=>v[k]||'').join(''));
-    if(!loc||(d.ts||0)>(loc.ts||0)){applySave(d);try{localStorage.setItem(SAVE,JSON.stringify(d))}catch(e){}renderBar();renderHud();toast('☁️ Прогресс загружен из Telegram')}}catch(e){}})}catch(e){}}
-let lastCloud='',cloudAt=0;
+function applySave(d){const T_=f=>{try{f()}catch(e){console.error('save part',e)}};
+  T_(()=>d.plots.forEach((p,i)=>{if(plots[i])Object.assign(plots[i],p,{s:p.s==null?null:SEEDS[p.s]||null})}));
+  T_(()=>{({coins,water,decor,xp,level}=d)});wood=d.wood||0;stone=d.stone||0;energy=d.energy??30;
+  T_(()=>{prem=Object.assign(prem,d.prem||{})});inv=d.inv||{};T_(()=>{tools=Object.assign({axe:0,pick:0,shovel:0,can:0},d.tools||{})});land=d.land||[];rod=d.rod||0;drops=d.drops||[];houseLv=d.houseLv||1;
+  T_(()=>{herd=(d.herd||[]).filter(a=>KINDS[a.k]).map(a=>Object.assign(newAni(a.k,a.adult),a))});
+  T_(()=>{pets=capPets(d.pets||[]).map(p=>Object.assign({x:560,y:800,tx:0,ty:0,walk:0,face:1},p))});
+  T_(()=>{pigs=(d.pigs||[]).map(p=>Object.assign(newPig(p.adult,true),p))});basket=d.basket||[]}
+const CK=['g0','g1','g2','g3','g4','g5','g6','g7','g8','g9']; // old cloud layout, still read
+// Saves: localStorage + Telegram CloudStorage (two alternating slots, ASCII-only chunks, pointer written last) + server backup.
+// Nothing is saved until the newest copy has been read, so a fresh/empty game can never overwrite real progress.
+const SLOT_N=28,CHUNK=3500,slotKeys=s=>Array.from({length:SLOT_N},(_,i)=>s+i);
+const ascii=s=>s.replace(/[\u007f-\uffff]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+let loadedTs=0,ready=DEMO,cloudOk=false,cloudBusy=false,cloudSlot='a',ptr={},lastCloud='',cloudAt=0,startedRender=false;
+function adopt(d,msg){if(!d||!Array.isArray(d.plots)||(d.ts||0)<=loadedTs)return false;applySave(d);loadedTs=d.ts||1;
+  try{localStorage.setItem(SAVE,JSON.stringify(d))}catch(e){}if(msg){renderBar();renderHud();toast(msg)}return true}
+function cloudRead(){return new Promise(res=>{if(!CLOUD)return res(null);let fin=false;const end=v=>{if(!fin){fin=true;res(v)}};setTimeout(()=>end(undefined),5000);
+  const get=ks=>new Promise(r=>{try{CLOUD.getItems(ks,(e,w)=>r(e?null:w||{}))}catch(x){r(null)}});
+  const parse=(w,ks)=>{try{const d=JSON.parse(ks.map(k=>w[k]||'').join(''));return d&&d.plots?d:null}catch(x){return null}};
+  (async()=>{const v=await get(['gp',...CK]);if(!v)return end(undefined);let best=parse(v,CK);
+    try{ptr=JSON.parse(v.gp||'{}')||{}}catch(x){ptr={}}
+    for(const sl of ['a','b'])if(ptr[sl]&&ptr[sl].n){const ks=slotKeys(sl).slice(0,ptr[sl].n),w=await get(ks),d=w&&parse(w,ks);
+      if(d&&(!best||(d.ts||0)>(best.ts||0))){best=d;cloudSlot=sl==='a'?'b':'a'}}
+    end(best||null)})()})}
+async function load(){if(DEMO)return;try{await load_()}catch(e){console.error(e)}ready=true;fixLostPlots()}
+// one-time apology: a loading bug reset bought plots for players who had caught forest animals
+function fixLostPlots(){if(prem.fix1||level<4){prem.fix1=1;return}prem.fix1=1;const want=Math.min(16,6+Math.floor(level/2));let n=0;
+  for(const p of plots)if(!p.own&&plots.filter(q=>q.own).length<want){p.own=true;n++}
+  coins+=1500;renderBar();renderHud();save(true);setTimeout(()=>{sparkle(P.x,P.y-20,'🎁');toast(`🎁 Извини за сброс! Вернули грядки (+${n}) и +1500 🪙`)},2500)}
+async function load_(){
+  try{const loc=JSON.parse(localStorage.getItem(SAVE));if(loc&&loc.plots){applySave(loc);loadedTs=loc.ts||1}}catch(e){}
+  const c=await cloudRead();cloudOk=c!==undefined;if(c)adopt(c,'☁️ Прогресс загружен из Telegram');
+  if(TG)try{const r=await Promise.race([fetch('/api/social',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({op:'load',initData:TG.initData})}).then(r=>r.ok?r.json():null),new Promise(r=>setTimeout(()=>r(null),4000))]);
+    if(r&&r.save){const d=JSON.parse(r.save);ready=true;if(adopt(d,'💾 Прогресс восстановлен с сервера'))save(true)}}catch(e){}}
 function saveObj(){return{coins,water,decor,xp,level,basket,wood,stone,energy:Math.floor(energy),houseLv,tools,prem,inv,land,rod,drops:drops.slice(0,40),herd:herd.map(a=>({k:a.k,adult:a.adult,feeds:a.feeds,hungry:a.hungry,timer:+a.timer.toFixed(1)})),pets:pets.map(p=>({e:p.e,n:p.n,b:p.b})),
   plots:plots.map(p=>({own:p.own,lv:p.lv,s:p.s?SEEDS.indexOf(p.s):null,st:p.st,g:+p.g.toFixed(2),wet:p.wet})),
   pigs:pigs.map(p=>({adult:p.adult,feeds:p.feeds,hungry:p.hungry,timer:+p.timer.toFixed(1),gold:p.gold}))}}
-function save(force){if(DEMO||visiting)return;try{const o=saveObj();
-  const body=JSON.stringify(o);o.ts=Date.now();const str=JSON.stringify(o);
+function save(force){if(DEMO||visiting||!ready)return;try{const o=saveObj();
+  const body=JSON.stringify(o);o.ts=Date.now();const str=JSON.stringify(o);loadedTs=o.ts;
   try{localStorage.setItem(SAVE,str)}catch(e){}
-  if(CLOUD&&body!==lastCloud&&(force===true||Date.now()-cloudAt>15000)&&str.length<CK.length*4000){lastCloud=body;cloudAt=Date.now();
-    CK.forEach((k,i)=>CLOUD.setItem(k,str.slice(i*4000,(i+1)*4000)||' '))}}catch(e){}}
+  if(CLOUD&&cloudOk&&!cloudBusy&&body!==lastCloud&&(force===true||Date.now()-cloudAt>6000)){const a=ascii(str),n=Math.ceil(a.length/CHUNK);if(n>SLOT_N)return;
+    const sl=cloudSlot,ks=slotKeys(sl);let left=n,bad=false;cloudBusy=true;cloudAt=Date.now();const t_=setTimeout(()=>{cloudBusy=false},12000);
+    const done=()=>{clearTimeout(t_);cloudBusy=false;if(bad)return;ptr[sl]={n,ts:o.ts};ptr.s=sl;lastCloud=body;cloudSlot=sl==='a'?'b':'a';try{CLOUD.setItem('gp',JSON.stringify(ptr),()=>{})}catch(e){}};
+    for(let i=0;i<n;i++)CLOUD.setItem(ks[i],a.slice(i*CHUNK,(i+1)*CHUNK),e=>{if(e)bad=true;if(--left===0)done()})}}catch(e){}}
 load();setInterval(save,3000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)save(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){save(true);if(typeof syncSocial==='function')syncSocial()}});
+addEventListener('pagehide',()=>save(true));
 function haptic(k){try{TG&&TG.HapticFeedback&&(k==='ok'?TG.HapticFeedback.notificationOccurred('success'):TG.HapticFeedback.impactOccurred(k||'light'))}catch(e){}}
 
 // scenery
@@ -371,7 +399,6 @@ const canPay=o=>coins>=(o.c||0)&&wood>=(o.w||0)&&stone>=(o.r||0);
 function pay(o){coins-=o.c||0;wood-=o.w||0;stone-=o.r||0}
 const plotCost=()=>({c:plotPrice(),w:3});
 const cap=()=>HL[houseLv].cap+(isVip()?4:0);
-const PET_CAP=3; // максимум зверей одного вида на ферме
 function capPets(a){const c={};return a.filter(p=>(c[p.e]=(c[p.e]||0)+1)<=PET_CAP)}
 function beauty(){return decor.reduce((s,d)=>s+D(d.id).b,0)+plots.reduce((s,p)=>s+(p.own?1+LV[p.lv].b:0),0)+pigs.length*2+herd.reduce((s,a)=>s+(KINDS[a.k].b||2),0)+land.length*5+HL[houseLv].b+pets.reduce((s,p)=>s+p.b,0)}
 function toast(s){const e=$('toast');e.textContent=s;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),1900)}
@@ -1306,13 +1333,16 @@ function farmSnap(){return JSON.stringify({v:1,houseLv,land,decor:decor.slice(0,
   pets:pets.map(p=>({e:p.e,n:p.n,b:p.b})),herd:herd.map(a=>({k:a.k,adult:a.adult})),pigs:pigs.map(p=>({adult:p.adult,gold:p.gold})),
   plots:plots.map(p=>({own:p.own,lv:p.lv,s:p.s?SEEDS.indexOf(p.s):null,st:p.st,g:+p.g.toFixed(2),wet:p.wet}))})}
 let lastSync='';
-async function syncSocial(force){if(!TG||DEMO||visiting)return;const snap=farmSnap(),key=beauty()+'|'+level+'|'+snap;if(!force&&key===lastSync)return;
-  try{const r=await soc('sync',{beauty:beauty(),level,snap});lastSync=key;
+let lastBackup=0;
+async function syncSocial(force){if(!TG||DEMO||visiting||!ready)return;const snap=farmSnap(),key=beauty()+'|'+level+'|'+snap;
+  let bk=null;try{bk=JSON.parse(localStorage.getItem(SAVE)||'null')}catch(e){}const sendSave=bk&&bk.ts&&bk.ts!==lastBackup;
+  if(!force&&key===lastSync&&!sendSave)return;
+  try{const r=await soc('sync',Object.assign({beauty:beauty(),level,snap},sendSave?{save:ascii(JSON.stringify(bk)),saveTs:bk.ts}:{}));lastSync=key;if(sendSave)lastBackup=bk.ts;
     if(r.newbieGift){coins+=500;prem.credits.sak=(prem.credits.sak||0)+1;setTimeout(()=>{sparkle(P.x,P.y-20,'🎁');toast(`🎁 Подарок от ${r.inviter}: 500 🪙 и 🌸 сакура!`)},1500)}
     if(r.refRewards){coins+=1000*r.refRewards;prem.credits.sak=(prem.credits.sak||0)+r.refRewards;setTimeout(()=>toast(`👥 Друг вырос до 3 уровня! +${1000*r.refRewards} 🪙 и 🌸`),3500)}
     if(r.newLikes)setTimeout(()=>toast(`❤️ Твой огород лайкнули: ${r.newLikes}`),5500);
     if(r.newbieGift||r.refRewards){renderHud();save(true)}}catch(e){}}
-setTimeout(()=>syncSocial(true),2500);setInterval(syncSocial,60000);
+setTimeout(()=>syncSocial(true),6000);setInterval(syncSocial,45000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)syncSocial()});
 
 let topScope='all';

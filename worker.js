@@ -170,6 +170,7 @@ export class Stats {
     this.sql.exec('CREATE TABLE IF NOT EXISTS farms(id TEXT PRIMARY KEY, name TEXT, beauty INTEGER, level INTEGER, snap TEXT, updated INTEGER, likes INTEGER DEFAULT 0, likes_seen INTEGER DEFAULT 0)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS friends(a TEXT, b TEXT, at INTEGER, PRIMARY KEY(a, b))');
     this.sql.exec('CREATE TABLE IF NOT EXISTS likes(day TEXT, src TEXT, dst TEXT, PRIMARY KEY(day, src, dst))');
+    for (const c of ['save TEXT', 'save_ts INTEGER DEFAULT 0']) { try { this.sql.exec('ALTER TABLE farms ADD COLUMN ' + c); } catch {} }
     this.sql.exec('CREATE TABLE IF NOT EXISTS refs(uid TEXT PRIMARY KEY, referrer TEXT, at INTEGER, gift_new INTEGER DEFAULT 0, paid_ref INTEGER DEFAULT 0)');
   }
   befriend(a, b) {
@@ -186,6 +187,9 @@ export class Stats {
       this.sql.exec(`INSERT INTO farms(id, name, beauty, level, snap, updated) VALUES(?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET name=excluded.name, beauty=excluded.beauty, level=excluded.level, snap=COALESCE(excluded.snap, farms.snap), updated=excluded.updated`,
         me, name, beauty, level, snap, Date.now());
+      // full game backup, so progress survives a phone that drops Telegram's local storage
+      if (typeof b.save === 'string' && b.save.length <= 300000 && Number(b.saveTs) > 0)
+        this.sql.exec('UPDATE farms SET save=?, save_ts=? WHERE id=? AND COALESCE(save_ts, 0)<?', b.save, Number(b.saveTs), me, Number(b.saveTs));
       // a referral counts only if the first time we ever saw this user they came by a friend's link
       const u = this.one('SELECT ref FROM users WHERE id=?', me), m = /^ref_(\d+)$/.exec(u.ref || '');
       if (m && m[1] !== me && this.one('SELECT id FROM users WHERE id=?', m[1]).id) {
@@ -206,6 +210,10 @@ export class Stats {
       out.newLikes = Math.max(0, (f.likes || 0) - (f.likes_seen || 0));
       if (out.newLikes) this.sql.exec('UPDATE farms SET likes_seen=likes WHERE id=?', me);
       return out;
+    }
+    if (b.op === 's_load') {
+      const f = this.one('SELECT save, save_ts FROM farms WHERE id=?', me);
+      return { save: f.save || null, ts: f.save_ts || 0 };
     }
     if (b.op === 's_top') {
       const cols = 'f.id, f.name, f.beauty, f.level, f.likes';
@@ -466,7 +474,7 @@ export default {
       let body; try { body = await request.json(); } catch { return json({ error: 'bad request' }, 400); }
       const user = await checkInitData(body.initData, env.BOT_TOKEN);
       if (!user) return json({ error: 'Открой игру через Telegram' }, 401);
-      const ops = { sync: 's_sync', top: 's_top', farm: 's_farm', like: 's_like', friends: 's_friends' };
+      const ops = { load: 's_load', sync: 's_sync', top: 's_top', farm: 's_farm', like: 's_like', friends: 's_friends' };
       if (!ops[body.op]) return json({ error: 'Неизвестная операция' }, 400);
       const st = statsStub(env);
       const r = await st.fetch('https://stats/op', { method: 'POST', body: JSON.stringify({ ...body, initData: undefined, op: ops[body.op],
