@@ -829,7 +829,8 @@ function update(dt){
   t+=dt;updateWeather(dt);wait=Math.max(0,wait-dt);P.busy=Math.max(0,P.busy-dt);
   const d=dir();P.moving=!!(d.x||d.y);
   if(P.moving){const MW=scene==='forest'?FW:scene==='village'?VW:WW,MH=scene==='forest'?FH:scene==='village'?VH:WH;const sp=keys.shift?230:150,nx=Math.max(50,Math.min(MW-50,P.x+d.x*sp*dt)),ny=Math.max(scene==='forest'?70:120,Math.min(MH-60,P.y+d.y*sp*dt));
-    if(!solid(nx,ny)){P.x=nx;P.y=ny}else if(!solid(nx,P.y))P.x=nx;else if(!solid(P.x,ny))P.y=ny;
+    // standing inside a wall (e.g. the house just grew around the player): any step is allowed, so the player can walk out
+    if(!solid(nx,ny)||solid(P.x,P.y)){P.x=nx;P.y=ny}else if(!solid(nx,P.y))P.x=nx;else if(!solid(P.x,ny))P.y=ny;
     P.walk+=dt*12;if(d.x)P.face=Math.sign(d.x)}
   // dog
   const bug=scene==='farm'&&plots.find(p=>p.bug);const tg=bug?{x:bug.x+30,y:bug.y+10}:{x:P.x-30*P.face,y:P.y+20};
@@ -1219,7 +1220,7 @@ function renderHouse(){const cur=HL[houseLv],nx=HL[houseLv+1];
     B.innerHTML=`<h3>${cur.e} ${cur.n} · ур. ${houseLv}/${HL.length-1}</h3><p>Дом даёт: ${housePerks(cur).join(' · ')}</p>`+
       (nx?`<div class="hs"><span class="ic">${nx.e}</span><div><b>${nx.n}</b><span>${housePerks(nx).join(' · ')}</span></div></div><div class="need">${need(nx)}</div><button class="btn gold wide" id="houseUp" ${canPay(nx)?'':'disabled style="opacity:.5"'}>⬆ Улучшить дом</button>`:'<p>🏆 Дом прокачан до максимума!</p>')+
       `<div class="sub">Все уровни</div>`+HL.slice(1).map((h,i)=>`<div class="row${i+1===houseLv?' me':''}"><span class="ic">${h.e}</span><div><b>${i+1}. ${h.n}</b><span>${housePerks(h).join(' · ')}</span></div>${i+1<houseLv?'<span class="own">✓</span>':''}</div>`).join('');
-    const b=$('houseUp');if(b)b.onclick=()=>{if(!canPay(nx))return;pay(nx);houseLv++;$('mHouse').classList.remove('show');sparkle(HOUSE.x,HOUSE.y-40,'🎉');sparkle(HOUSE.x,HOUSE.y,'✨');toast(`🏡 Новый дом: ${nx.n}!`);haptic('ok');addXp(15+houseLv*5);renderHud();save(true)};return}
+    const b=$('houseUp');if(b)b.onclick=()=>{if(!canPay(nx))return;pay(nx);houseLv++;if(scene==='farm'&&solid(P.x,P.y)){P.y=HOUSE.y+80;dog.y=P.y+10}$('mHouse').classList.remove('show');sparkle(HOUSE.x,HOUSE.y-40,'🎉');sparkle(HOUSE.x,HOUSE.y,'✨');toast(`🏡 Новый дом: ${nx.n}!`);haptic('ok');addXp(15+houseLv*5);renderHud();save(true)};return}
   if(houseTab==='tools'){
     B.innerHTML=`<p>Инструменты хранятся в сарае рядом с домом. Чем лучше дом, тем выше можно прокачать (сейчас до ур. ${cur.tl}).</p>`+Object.entries(TOOLS).map(([k,T])=>{const l=tools[k],nl=T.lv[l+1];
       let right='<span class="own">MAX</span>';if(nl){const lockH=HL.findIndex((h,i)=>i&&h.tl>=l+2);right=cur.tl<l+2?`<span class="own" style="color:#999">🏠 ур.${lockH}</span>`:`<button class="btn blue" data-tool="${k}" ${canPay(nl)?'':'disabled'}>${cost(nl).replace(/ \+ /g,'+')}</button>`}
