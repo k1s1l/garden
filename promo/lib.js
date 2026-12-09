@@ -105,6 +105,10 @@ async function open(name,{world='rich'}={}){
 
 // A mid-game farm: every object here exists in the game and is placed the way a player can place it.
 async function setupWorld(R,kind){
+  if(kind==='fresh'){  // a brand-new player: the game's own starting state, only the tutorial hints are switched off
+    await R.ev(`wxAt=()=>'sun';prem.starter=1;prem.starterAt=1;prem.fishTip=1;prem.vHint=1;prem.vTip=1;prem.daily={last:dayKey(),streak:1,lost:0};plots.forEach(p=>p.bug=false);
+      document.querySelectorAll('.modal').forEach(m=>m.classList.remove('show'))`);
+    await R.pg.clock.runFor(200);return}
   await R.ev(`wxAt=()=>'sun';toast=(o=>s=>{if(!/Петя|Жук|жук|Солнечно|Следующая|Погода/.test(s))o(s)})(toast);
     prem.starter=1;prem.starterAt=1;prem.fishTip=1;prem.vHint=1;prem.vTip=1;prem.daily={last:dayKey(),streak:3,lost:0};
     coins=2450;level=10;xp=40;wood=400;stone=300;houseLv=3;energy=30;
