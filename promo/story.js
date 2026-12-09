@@ -48,6 +48,8 @@ async function story(dir,{world='fresh',from=null,hud=true,end=1.6,lines=null,mu
     plant:async(i,emoji)=>{await ev(`sel=SEEDS.findIndex(x=>x.e==='${emoji}');__goPlot(${i});P.busy=0;doAction()`)},
     act:async(i)=>{await ev(`plots.forEach(p=>p.bug=false);__goPlot(${i});P.busy=0;doAction()`)},
     sell:async()=>{const c0=await ev('coins');await ev(`P.x=STALL.x;P.y=STALL.y+34;P.face=1;dog.x=P.x-40;dog.y=P.y+10;cam.x=P.x-W/2;cam.y=P.y-H/2-30;clampCam();P.busy=0;doAction()`);return (await ev('coins'))-c0},
+    // feature shorts: modal sheets take the lower half, the subtitles sit above them
+    lowModals:()=>pg.addStyleTag({content:`.modal .sheet{max-height:54%;display:flex;flex-direction:column;box-sizing:border-box}.modal .sheet .scroll{flex:1;min-height:0;max-height:none}#app:has(.modal.show) #fxSub{top:33%}`}),
     camOn:async(x,y,dy=0)=>{await ev(`window.__camLock=1;cam.x=${x}-W/2;cam.y=${y}-H/2+${dy};clampCam()`)},
     house:async()=>{await ev(`window.__camMin=-200;window.__camLock=1;P.x=HOUSE.x+60;P.y=HOUSE.y+110;P.face=-1;dog.x=P.x+40;dog.y=P.y+10;cam.x=0;cam.y=-200`)},
     upgrade:async()=>{const b=await ev(`JSON.stringify({coins,wood,stone,houseLv})`);await ev(`openHouse();$('houseUp').click()`);await R.close();const a=await ev(`JSON.stringify({coins,wood,stone,houseLv})`);console.log('upgrade',b,'->',a);return JSON.parse(a)},
