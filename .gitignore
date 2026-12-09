@@ -6,3 +6,6 @@ media/gryadka_s*.mp4
 promo/s1/vo/
 promo/build/
 promo/ad3/vo/
+media/gryadka_x*.mp4
+promo/*/vo/
+promo/*/end_state.json

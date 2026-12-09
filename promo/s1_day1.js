@@ -114,5 +114,6 @@ const END=T.S7+TL.S7.dur+1.6;
   await pg.evaluate(()=>{document.getElementById('fxSub').style.top='505px'});
   await fx('blur',6);sfx('whoosh',.4);
   await until(END);
+  fs.writeFileSync(__dirname+'/s1/end_state.json',await ev('JSON.stringify(saveObj())'));
   await R.done({voice:Object.keys(TL).map(k=>({t:T[k],file:TL[k].file}))});
 })();
