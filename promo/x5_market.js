@@ -2,7 +2,7 @@
 // The friend is a second Telegram account (id 778) that opens the lot link and buys it; the bot notice text is the one worker.js sent.
 const {story}=require('./story');const {net}=require('./lib');
 story('x5',{world:'rich',hud:false,lines:()=>`
-A|В «Грядке» есть *рынок* — торгуешь с другими игроками!
+A|Нашёл в Телеграме игру-ферму «Грядка». А тут есть настоящий *рынок* с другими игроками!
 B|Поймал _золотую рыбку?_ На складе за неё дадут *двести пятьдесят.*
 C|А на рынке цену ставишь *сам.* Выставляю за *четыреста!*
 D|Кидаю другу ссылку на лот — и он покупает в один тап.

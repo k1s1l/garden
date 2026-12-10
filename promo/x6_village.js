@@ -1,7 +1,7 @@
 // Feature short: the village. Residents and their perks come from the game's RES_KINDS table; rent is collected by doVillage().
 const {story}=require('./story');
 story('x6',{world:'rich',hud:false,lines:()=>`
-A|В «Грядке», кроме фермы, есть своя *деревня!*
+A|Нашёл в Телеграме игру-ферму «Грядка». А тут, кроме фермы, есть своя *деревня!*
 B|Строишь дома и заселяешь *жителей.* У каждого — своя польза.
 C|_Фермер_ ускоряет урожай, _рыбак_ — рыбалку, а *кузнец* даёт больше энергии.
 D|А за звёзды есть волшебные жители: *фея, волшебник* и даже *королева!*

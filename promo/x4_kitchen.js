@@ -1,7 +1,7 @@
 // Feature short: the kitchen (house level 2+). Ingredients go in, a dish comes out; prices are the game's GOODS table.
 const {story}=require('./story');
 story('x4',{world:'rich',hud:false,lines:()=>`
-A|В «Грядке» урожай можно не только продавать. Можно *готовить!*
+A|Нашёл в Телеграме игру-ферму «Грядка». А тут есть даже своя *кухня!*
 B|Кухня открывается в доме, когда улучшишь его до _усадьбы._
 C|Две форели и щука, всё с рыбалки… Варю _уху!_
 D|Рыба стоит *сто шестьдесят* монет, а уха — *четыреста!*
