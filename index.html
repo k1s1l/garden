@@ -350,7 +350,11 @@ const PETS={
   blackcat:{e:'🐈‍⬛',n:'Чёрный кот',t:'cat',st:10,b:10,sp:36,pet:{en:15},d:'Погладь — +15 ⚡'},
   parrot:{e:'🦜',n:'Попугай Кеша',t:'bird',c:900,w:10,b:8,sp:70,pet:{xp:10},d:'Кричит, когда урожай созрел'},
   ara:{e:'🦜',n:'Золотой ара',t:'bird',st:25,b:20,sp:80,gold:1,pet:{xp:20,c:50},d:'Подсказывает урожай, погладь — +50 🪙'}};
-const PET_CD=36e5,petLeft=k=>Math.max(0,((prem.petAt||{})[k]||0)+PET_CD-Date.now()),hasPet=k=>pets.some(p=>p.k===k);
+const NAME_STARS=5,PET_CD=36e5,petLeft=k=>Math.max(0,((prem.petAt||{})[k]||0)+PET_CD-Date.now()),hasPet=k=>pets.some(p=>p.k===k);
+// имя питомцу: до 5 символов бесплатно, длиннее (до 16) — за звёзды
+const NAME_FREE=5,NAME_MAX=16,nameLen=s=>[...s].length,cleanName=s=>String(s||'').replace(/[<>&"\\\n\r\t]/g,'').replace(/\s+/g,' ').trim();
+let petEdit=null,pendingName=null;
+function setPetName(k,nm){const pt=pets.find(p=>p.k===k);if(!pt)return;pt.nm=nm;petEdit=null;sparkle(pt.x,pt.y-20,'💕');toast(nm?`${PETS[k].e} Теперь его зовут «${nm}»!`:`${PETS[k].e} Имя убрано`);haptic('ok');save(true);if($('mHouse').classList.contains('show'))renderHouse()}
 const PET_CAP=3; // максимум зверей одного вида на ферме (объявлено до загрузки сохранения)
 let wood=DEMO?16:0,stone=DEMO?8:0,energy=30,houseLv=1,pets=[],scene='farm';
 // paid stuff: vip end time, outfits, golden can, fertilizer end time, rainbow seeds, decor credits, starter pack
@@ -407,7 +411,7 @@ async function load_(){
   const c=await cloudRead();cloudOk=c!==undefined;if(c)adopt(c,'☁️ Прогресс загружен из Telegram');
   if(TG)try{const r=await Promise.race([fetch('/api/social',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({op:'load',initData:TG.initData})}).then(r=>r.ok?r.json():null),new Promise(r=>setTimeout(()=>r(null),4000))]);
     if(r&&r.save){const d=JSON.parse(r.save);ready=true;if(adopt(d,'💾 Прогресс восстановлен с сервера'))save(true)}}catch(e){}}
-function saveObj(){return{pens,vil:{lots:vil.lots},coins,water,decor,xp,level,basket,wood,stone,energy:Math.floor(energy),houseLv,tools,prem,inv,land,rod,drops:drops.slice(0,40),herd:herd.map(a=>({k:a.k,adult:a.adult,feeds:a.feeds,hungry:a.hungry,timer:+a.timer.toFixed(1)})),pets:pets.map(p=>({k:p.k,e:p.e,n:p.n,b:p.b})),
+function saveObj(){return{pens,vil:{lots:vil.lots},coins,water,decor,xp,level,basket,wood,stone,energy:Math.floor(energy),houseLv,tools,prem,inv,land,rod,drops:drops.slice(0,40),herd:herd.map(a=>({k:a.k,adult:a.adult,feeds:a.feeds,hungry:a.hungry,timer:+a.timer.toFixed(1)})),pets:pets.map(p=>({k:p.k,e:p.e,n:p.n,b:p.b,nm:p.nm})),
   plots:plots.map(p=>({own:p.own,lv:p.lv,s:p.s?SEEDS.indexOf(p.s):null,st:p.st,g:+p.g.toFixed(2),wet:p.wet})),
   pigs:pigs.map(p=>({adult:p.adult,feeds:p.feeds,hungry:p.hungry,timer:+p.timer.toFixed(1),gold:p.gold}))}}
 function save(force){if(DEMO||visiting||!ready)return;try{const o=saveObj();
@@ -466,6 +470,7 @@ function drawPet(pt){const K=PETS[pt.k];if(!K)return drawCritter(pt,pt.walk);ctx
     let e=K.e;if(pt.k==='blackcat'&&!blackCatOk()){e='🐈';ctx.filter='brightness(.3)'}E(e,0,0,K.t==='dog'?28:25)}
   ctx.restore();
   if(K.t==='cat'&&pt.idle>6){ctx.globalAlpha=.7;E('💤',pt.x+14,pt.y-22-Math.sin(t*2)*3,13);ctx.globalAlpha=1}
+  if(pt.nm){ctx.font='800 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';const y=pt.y+(K.t==='bird'?-38:-26);ctx.lineWidth=3;ctx.strokeStyle='#0008';ctx.strokeText(pt.nm,pt.x,y);ctx.fillStyle='#fff';ctx.fillText(pt.nm,pt.x,y)}
   if(pt.heart>0){pt.heart-=1/60;E('❤️',pt.x,pt.y-34-(1-pt.heart)*14,16)}
   if(pt.sayT>0&&pt.say){ctx.font='bold 12px system-ui';const w=ctx.measureText(pt.say).width+14,y=pt.y-(K.t==='bird'?58:46);
     ctx.fillStyle='#fff';rr(pt.x-w/2,y-11,w,22,10);ctx.fillStyle='#333';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(pt.say,pt.x,y)}}
@@ -473,7 +478,7 @@ function addPet(k){const K=PETS[k];if(!K||hasPet(k))return;pets.push({k,e:K.e,n:
   if(scene==='farm')sparkle(HOUSE.x+80,HOUSE.y+120,'💕');toast(`${K.e} ${K.n} теперь живёт у тебя!`);haptic('ok');addXp(10);renderHud();save(true)}
 function petPet(pt){const K=PETS[pt.k];if(!K||petLeft(pt.k)>0)return;prem.petAt=prem.petAt||{};prem.petAt[pt.k]=Date.now();pt.heart=1;pt.idle=0;
   const r=K.pet,got=[];if(r.en){energy=Math.min(maxEn()+r.en,energy+r.en);got.push('+'+r.en+' ⚡')}if(r.c){coins+=r.c;got.push('+'+r.c+' 🪙')}if(r.xp){addXp(r.xp);got.push('+'+r.xp+' опыта')}
-  pop(pt.x,pt.y-40,got.join(' '));toast(`${K.e} ${K.t==='cat'?'Мур-р-р…':K.t==='dog'?'Гав! Хвост виляет':'Кеша доволен!'} ${got.join(' ')}`);haptic('ok');renderHud();save()}
+  pop(pt.x,pt.y-40,got.join(' '));toast(`${K.e} ${pt.nm?pt.nm+': ':''}${K.t==='cat'?'Мур-р-р…':K.t==='dog'?'Гав! Хвост виляет':'Кеша доволен!'} ${got.join(' ')}`);haptic('ok');renderHud();save()}
 function capPets(a){const c={};return a.filter(p=>(c[p.e]=(c[p.e]||0)+1)<=PET_CAP)}
 function beauty(){return vilBeauty()+decor.reduce((s,d)=>s+D(d.id).b,0)+plots.reduce((s,p)=>s+(p.own?1+LV[p.lv].b:0),0)+pigs.length*2+herd.reduce((s,a)=>s+(KINDS[a.k].b||2),0)+land.length*5+HL[houseLv].b+pets.reduce((s,p)=>s+p.b,0)}
 function toast(s){const e=$('toast');e.textContent=s;e.classList.toggle('long',s.length>46);e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),s.length>46?4200:1900)}
@@ -598,6 +603,7 @@ function grant(id){
     case'fert':prem.fertUntil=Math.max(Date.now(),prem.fertUntil)+D_;msg='🧪 Удобрение: всё растёт ×2 сутки';break;
     case'gold_can':prem.goldCan=true;water=wcap();msg='🏆 Золотая лейка: вода бесконечная!';break;
     case'rainbow5':prem.rainbow+=5;sel=SEEDS.findIndex(x=>x.star);renderBar();msg='🌈 +5 радужных семян';break;
+    case'pet_name':if(pendingName){setPetName(pendingName.k,pendingName.nm);pendingName=null}return;
     case'pet_lab':case'pet_blackcat':case'pet_ara':addPet(id.slice(4));if($('mHouse').classList.contains('show'))renderHouse();return;
     case'gold_pig':{const pg=newPig(true,true);pg.gold=true;pg.x=PEN.x+PEN.w/2;pg.y=PEN.y+PEN.h/2;pigs.push(pg);msg='🐷 Золотой поросёнок уже в загоне!';break}
     case'decor_sak':case'decor_peach':case'decor_fount':{const k=id.slice(6);prem.credits[k]=(prem.credits[k]||0)+1;msg=`${D(k).e} ${D(k).n}: выбери место в 🔨 Стройке`;break}
@@ -700,7 +706,7 @@ function actionFor(n){
   if(n.k==='stall')return basket.length?{ic:'🪙',l:`Продать (${basket.length})`}:{ic:'🧺',l:'Корзина пустая',off:1};
   if(n.k==='gate')return{ic:'🌲',l:'В лес'};
   if(n.k==='mail')return{ic:'👥',l:'Друзья'};
-  if(n.k==='pet'){const K=PETS[n.o.k],l=petLeft(n.o.k);return l>0?{ic:K.e,l:`${K.n} · снова через ${Math.ceil(l/6e4)} мин`,off:1}:{ic:'🤚',l:'Погладить · '+K.n}}
+  if(n.k==='pet'){const K=PETS[n.o.k],l=petLeft(n.o.k);return l>0?{ic:K.e,l:`${K.n} · снова через ${Math.ceil(l/6e4)} мин`,off:1}:{ic:'🤚',l:'Погладить · '+(n.o.nm||K.n)}}
   if(n.k==='trough'){const h=pigs.filter(p=>p.hungry).length;if(!h)return{ic:'🐖',l:'Свиньи сыты',off:1};
     return feedItem()>=0?{ic:'🥣',l:`Покормить (${h})`}:{ic:'🥕',l:'Нужны овощи в корзине',off:1}}
   if(n.k==='pigbuy')return pigs.length>=penCap()?((pens.pig||0)<EXP_MAX?{ic:'🏗️',l:'Расширить свинарник'}:{ic:'🐖',l:'Свинарник полный',off:1}):coins>=pigPrice()?{ic:'🐷',l:`Поросёнок · ${pigPrice()} 🪙`}:{ic:'🐷',l:`Нужно ${pigPrice()} 🪙`,off:1};
@@ -1275,7 +1281,14 @@ function renderHouse(){const cur=HL[houseLv],nx=HL[houseLv+1];
       Object.entries(PETS).map(([k,K])=>{const own=hasPet(k),l=petLeft(k);
         const right=own?`<span class="own">${l>0?'💤 '+Math.ceil(l/6e4)+' мин':'✓ Дома'}</span>`:K.st?`<button class="btn gold" data-petst="${k}">⭐ ${K.st}</button>`:`<button class="btn blue" data-petc="${k}" ${canPay(K)?'':'disabled'}>${cost(K).replace(/ \+ /g,'+')}</button>`;
         const ic=k==='blackcat'&&!blackCatOk()?'<span style="filter:brightness(.3)">🐈</span>':k==='ara'?'<span style="filter:drop-shadow(0 0 5px #ffc400)">🦜</span>':K.e;
-        return`<div class="row"><span class="ic">${ic}</span><div><b>${K.n} · +${K.b} ✨</b><span>${K.d}</span></div>${right}</div>`}).join('');
+        const pt=own&&pets.find(p=>p.k===k),title=pt&&pt.nm?`«${esc(pt.nm)}» · ${K.n}`:`${K.n} · +${K.b} ✨`;
+        const edit=petEdit===k?`<div class="mk" style="grid-template-columns:1fr auto;margin:6px 0 0"><input id="petNm" maxlength="40" placeholder="Имя" value="${esc(pt.nm||'')}"><button class="btn gold" id="petNmOk">Готово</button></div><span id="petNmHint" class="note"></span>`:own?`<button class="btn blue" data-petnm="${k}" style="margin-top:6px;padding:4px 10px;font-size:13px">✏️ ${pt.nm?'Сменить имя':'Дать имя'}</button>`:'';
+        return`<div class="row"><span class="ic">${ic}</span><div style="flex:1"><b>${title}</b><span>${K.d}</span>${edit}</div>${right}</div>`}).join('');
+    B.querySelectorAll('[data-petnm]').forEach(b=>b.onclick=()=>{petEdit=b.dataset.petnm;renderHouse();setTimeout(()=>{const i=$('petNm');if(i)i.focus()},50)});
+    const ni=$('petNm');if(ni){const upd=()=>{const v=cleanName(ni.value),n=nameLen(v);$('petNmOk').textContent=n>NAME_MAX?'Слишком длинно':n>NAME_FREE?'⭐ '+NAME_STARS:'Готово';
+        $('petNmHint').textContent=n>NAME_MAX?`Не больше ${NAME_MAX} символов`:n>NAME_FREE?`Имя длиннее ${NAME_FREE} символов — за ⭐ ${NAME_STARS}`:`До ${NAME_FREE} символов — бесплатно (${n}/${NAME_FREE})`};
+      ni.oninput=upd;upd();$('petNmOk').onclick=()=>{const k=petEdit,v=cleanName(ni.value),n=nameLen(v);if(n>NAME_MAX)return;
+        if(n<=NAME_FREE){setPetName(k,v);return}pendingName={k,nm:v};buy('pet_name')}}
     B.querySelectorAll('[data-petc]').forEach(b=>b.onclick=()=>{const k=b.dataset.petc,K=PETS[k];if(hasPet(k)||!canPay(K))return;pay(K);addPet(k);renderHouse()});
     B.querySelectorAll('[data-petst]').forEach(b=>b.onclick=()=>buy('pet_'+b.dataset.petst));return}
   if(!cur.kitchen){B.innerHTML=`<p>🍳 Кухня появится в доме уровня 3 (${HL[3].n}). Там из продуктов готовят блюда, которые стоят дороже сырья.</p>`;return}
@@ -1326,6 +1339,7 @@ function canGrant(id){
   if(id==='pen_up')return(pens[expTarget]||0)<EXP_MAX?'':'Уже максимальный размер';
   if(id==='land')return LOTS.some(l=>!land.includes(l.id))?'':'Все участки уже куплены';
   if(id.startsWith('ani_')){const K=KINDS[id.slice(4)];if(!K)return'?';if(!land.includes(K.lot))return`Сначала купи участок «${lotOf(K.lot).n}» на пастбище`;if(herdIn(K.lot).length>=lotCap(K.lot))return'Участок заполнен';}
+  if(id==='pet_name')return pendingName&&hasPet(pendingName.k)&&nameLen(pendingName.nm)<=NAME_MAX?'':'Сначала впиши имя';
   if(id.startsWith('pet_'))return hasPet(id.slice(4))?'Этот питомец уже живёт у тебя':'';
   if(id.startsWith('rod_')){const i=id==='rod_carbon'?2:3;if(rod>=i)return'Эта удочка уже есть'}
   return''}
@@ -1697,7 +1711,7 @@ const inviteLink=()=>`https://t.me/${BOT_NAME}/play?startapp=ref_${myId}`;
 const visitLink=()=>`https://t.me/${BOT_NAME}/play?startapp=visit_${myId}`;
 function shareLink(link,text){const u=`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;try{TG.openTelegramLink(u)}catch(e){open(u)}}
 function farmSnap(){return JSON.stringify({v:1,houseLv,land,decor:decor.slice(0,300).map(d=>({id:d.id,x:Math.round(d.x),y:Math.round(d.y),g:d.g==null?undefined:+(+d.g).toFixed(2)})),
-  pets:pets.map(p=>({k:p.k,e:p.e,n:p.n,b:p.b})),herd:herd.map(a=>({k:a.k,adult:a.adult})),pigs:pigs.map(p=>({adult:p.adult,gold:p.gold})),
+  pets:pets.map(p=>({k:p.k,e:p.e,n:p.n,b:p.b,nm:p.nm})),herd:herd.map(a=>({k:a.k,adult:a.adult})),pigs:pigs.map(p=>({adult:p.adult,gold:p.gold})),
   plots:plots.map(p=>({own:p.own,lv:p.lv,s:p.s?SEEDS.indexOf(p.s):null,st:p.st,g:+p.g.toFixed(2),wet:p.wet}))})}
 let lastSync='';
 let lastBackup=0;
